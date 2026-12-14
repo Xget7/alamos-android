@@ -1,5 +1,8 @@
 package app.alamos.agent.platform.executor
 
+import app.alamos.agent.domain.command.Browse
+import app.alamos.agent.domain.executor.BrowseHandle
+import app.alamos.agent.domain.executor.HiddenScreen
 import android.content.Context
 import android.content.IntentSender
 import android.util.Log
@@ -33,7 +36,23 @@ internal class SessionOpener(
     private val traceLine: ((String) -> Unit)?,
     private val runnerFor: (HiddenScreens, VisualRole?, (String) -> Boolean) -> PlanRunner,
 ) : PlanOpener {
+    private var parked: Opening? = null
+
+    override fun discardBrowse(): Boolean {
+        val old = parked ?: return false
+        old.close()
+        return true
+    }
+
     override fun open(runId: String, plan: Plan, listener: OpenListener): AutoCloseable {
+        val old = parked
+        if (plan.browse == Browse.INSPECT) {
+            if (old != null && old.resume(plan, listener)) return old
+            discardBrowse()
+            main.execute { listener.onFailed(FailureReason.SESSION_CLOSED) }
+            return AutoCloseable {}
+        }
+        discardBrowse()
         val extension = try {
             ComputerControlExtensions.getInstance(context)
         } catch (_: NoClassDefFoundError) {
@@ -45,9 +64,9 @@ internal class SessionOpener(
     private inner class Opening(
         private val runId: String,
         private val plan: Plan,
-        private val listener: OpenListener,
+        private var listener: OpenListener,
         private val extension: ComputerControlExtensions?,
-    ) : AutoCloseable {
+    ) : BrowseHandle {
         private val names = plan.screens
         private val lanes = LinkedHashMap<ScreenName, Lane>()
         private var pending: Lane? = null
@@ -55,6 +74,37 @@ internal class SessionOpener(
         private var closed = false
         private var lost = false
         private var blocked = false
+
+        override fun park(): Boolean {
+            if (closed || lost || handingOver || blocked || lanes.size != 1) return false
+            parked = this
+            listener = object : OpenListener {
+                override fun onOpened(runner: PlanRunner) = Unit
+                override fun onFailed(reason: FailureReason) = close()
+                override fun onBlocked(reason: FailureReason) = close()
+                override fun onClosed() = close()
+            }
+            return true
+        }
+
+        fun resume(next: Plan, receiver: OpenListener): Boolean {
+            if (closed || lost || blocked || handingOver || plan.apps != next.apps || plan.visual != next.visual) return false
+            val name = next.screens.single()
+            val live = lanes.values.single().hidden()
+            parked = null
+            listener = receiver
+            val resumed = object : HiddenScreen by live {
+                override fun open(app: PackageName, done: (ActionResult) -> Unit) {
+                    live.read(app) { done(if (it?.app == app) ActionResult.DONE else ActionResult.FAILED) }
+                }
+            }
+            main.execute {
+                if (!closed) receiver.onOpened(runnerFor(HiddenScreens { resumed }, next.visual) {
+                    it == name.name && live.previewAllowed()
+                })
+            }
+            return true
+        }
 
         fun next() {
             if (closed) return
@@ -103,6 +153,7 @@ internal class SessionOpener(
         override fun close() {
             if (closed) return
             closed = true
+            if (parked === this) parked = null
             consent.withdraw()
             pending?.abandon()
             pending = null

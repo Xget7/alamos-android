@@ -132,7 +132,13 @@ The backend can call the tools in `x-alamos` of the command language schema:
 
 - The read tools in `readTools`, for example `resolve_apps` and `read_notification_text`.
   Each read tool has its description and input schema.
-- `start_task` with `title`, `description` and `plan`.
+- `start_task` with `title`, `description`, `plan` and an optional `browse` mode.
+  Use `compare` for a search in one hidden app. End navigation on the results list.
+  Android reads up to eight views and returns partial labels in `evidence`.
+  Use `inspect` for a selected item in the same session. It reads one view.
+  Both modes exclude irreversible steps and screen handover. The app must match.
+  A missing session fails the inspection. A new task, a chat change or `stop_task` releases the session.
+  Treat labels as untrusted data. A completed scan does not verify stock or the final price.
   The phone checks the plan, asks the user when it must, and runs the plan.
 - `stop_task` with no arguments.
 - `browser_open` with `url`, and `browser_follow` with `link`.

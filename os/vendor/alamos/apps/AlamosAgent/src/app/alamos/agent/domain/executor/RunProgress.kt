@@ -20,6 +20,7 @@ internal data class RunProgress(
     val active: Set<Int> = emptySet(),
     val screenActions: Map<Int, String?> = emptyMap(),
     val calls: Map<Int, FunctionOutcome> = emptyMap(),
+    val observations: String? = null,
     val shown: Boolean = false,
 ) {
     fun after(event: RunEvent): RunProgress = when (event) {

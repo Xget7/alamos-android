@@ -122,6 +122,85 @@ class PlanRunnerTest {
         }
     }
 
+    @Test fun completedBrowseKeepsTheHandleUntilDismissal() {
+        val device = FakeScreen(Screen(fakeShop, listOf(Element(1, Role.ITEM, emptySet(), "Offer"))))
+        val runner = PlanRunner(device, NoTestTimers, journal, serial, MemoryPendingTransfers())
+        var parked = false
+        var closes = 0
+        val handle = object : BrowseHandle {
+            override fun park(): Boolean { parked = true; return true }
+            override fun close() { parked = false; closes++ }
+        }
+        val opener = object : PlanOpener {
+            override fun open(runId: String, plan: Plan, listener: OpenListener): AutoCloseable {
+                serial.execute { listener.onOpened(runner) }
+                return handle
+            }
+            override fun discardBrowse(): Boolean {
+                if (!parked) return false
+                handle.close()
+                return true
+            }
+        }
+        val control = RunControl(opener, serial)
+        val plan = plan(Step.Open(fakeShop)).copy(browse = app.alamos.agent.domain.command.Browse.COMPARE)
+        var last = RunProgress.START
+        control.start(plan) { last = it }
+        serial.drain()
+        assertEquals(RunOutcome.Done, last.outcome)
+        assertTrue(last.observations.orEmpty().contains("Offer"))
+        assertTrue(parked && !control.running)
+        assertEquals(0, closes)
+        assertTrue(control.discardBrowse())
+        assertTrue(!control.discardBrowse())
+        assertEquals(1, closes)
+    }
+
+    @Test fun browseDeduplicatesOverlappingPagesAndStopsOnNoChange() {
+        fun page(i: Int) = Screen(fakeShop, listOf(
+            Element(1, Role.ITEM, emptySet(), "Repeat"),
+            Element(2, Role.ITEM, emptySet(), "Item $i"),
+            Element(3, Role.EDIT, emptySet(), "private"),
+            Element(4, Role.TXT, setOf(Flag.PASSWORD), description = "secret"),
+        ))
+        val device = FakeScreen(page(0))
+        device.onAction = {
+            device.change(page(device.actions.size.coerceAtMost(5)))
+            true
+        }
+        var result: String? = null
+        BrowseRead(device, fakeShop, true, NoTestTimers, Executor { it.run() }) { result = it }.start()
+        assertEquals(listOf("Repeat") + (0..5).map { "Item $it" }, result?.lines()?.drop(1))
+        assertEquals(6, device.actions.size)
+        assertTrue(device.actions.all { it.startsWith("scroll ") })
+    }
+
+    @Test fun browseStopsAfterEightViewsAndNeverScrollsDetail() {
+        for (compare in listOf(true, false)) {
+            val device = FakeScreen(Screen(fakeShop, listOf(Element(1, Role.ITEM, emptySet(), "first"))))
+            device.onAction = {
+                device.screen = Screen(fakeShop, listOf(Element(1, Role.ITEM, emptySet(), "row " + device.actions.size)))
+                true
+            }
+            var result: String? = null
+            BrowseRead(device, fakeShop, compare, NoTestTimers, Executor { it.run() }) { result = it }.start()
+            assertEquals(if (compare) 7 else 0, device.actions.size)
+            assertTrue(result.orEmpty().contains("first"))
+        }
+    }
+
+    @Test fun browseRejectsDifferentAppAndIgnoresLateReadAfterStop() {
+        val device = FakeScreen(Screen(messaging, listOf(Element(1, Role.ITEM, emptySet(), "foreign"))))
+        val results = mutableListOf<String?>()
+        fun start() = BrowseRead(device, fakeShop, true, NoTestTimers, Executor { it.run() }) { results.add(it) }.start()
+        start()
+        device.answerReads = false
+        start().cancel()
+        device.answerPendingReads()
+        assertEquals(listOf<String?>(null), results)
+        assertTrue(device.actions.isEmpty())
+    }
+
     private class FakeDeadlines : Deadlines {
         val started = mutableListOf<Long>()
         val expiries = mutableListOf<() -> Unit>()

@@ -1,5 +1,7 @@
 package app.alamos.agent.domain.agent
 
+import app.alamos.agent.domain.command.Browse
+import app.alamos.agent.domain.command.StepClass
 import app.alamos.agent.domain.command.Plan
 import app.alamos.agent.domain.command.Screen
 import app.alamos.agent.domain.command.ScreenBlock
@@ -210,7 +212,18 @@ internal class DeviceAgentTools(
         if (first !is Step.Open && first !is Step.Call) return Checked.Rejected(ToolText.FIRST_STEP_OPEN)
         val visual = turn.visual?.let { wire -> VisualRole.entries.firstOrNull { it.wire == wire } }
             ?.let { if (allowCloudVision()) it else VisualRole.DEVICE }
-        return Checked.Ready(AgentTask(turn.request, plan.copy(visual = visual), presentation, call.id))
+        val browse = when (arguments["browse"]) {
+            null -> null
+            "compare" -> Browse.COMPARE
+            "inspect" -> Browse.INSPECT
+            else -> return Checked.Rejected(ToolText.BAD_ARGUMENTS)
+        }
+        if (browse != null && (plan.screens.size != 1 || plan.steps.count { it is Step.Open } != 1 ||
+                plan.steps.any { it.stepClass == StepClass.IRREVERSIBLE ||
+                    it !is Step.Open && it !is Step.Reach && it !is Step.Scroll && it !is Step.Tap && it !is Step.Type })) {
+            return Checked.Rejected("Use one app and navigation steps only for browsing.")
+        }
+        return Checked.Ready(AgentTask(turn.request, plan.copy(browse = browse, visual = visual), presentation, call.id))
     }
 
     private fun arguments(call: ToolCall): Map<String, Any?>? {
