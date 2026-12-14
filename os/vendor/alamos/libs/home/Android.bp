@@ -1,0 +1,25 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+genrule {
+    name: "alamos_home_icon_sources",
+    srcs: [
+        ":alamos_ui_srcs",
+        "src/**/*.kt",
+    ],
+    tool_files: ["icon-sources.sh"],
+    out: ["IconSources.kt"],
+    cmd: "$(location icon-sources.sh) $(out) $(in)",
+}
+
+android_library {
+    name: "alamos_home",
+    srcs: [
+        "src/**/*.kt",
+        ":alamos_home_icon_sources",
+    ],
+    manifest: "AndroidManifest.xml",
+    sdk_version: "current",
+    static_libs: ["alamos_ui"],
+}

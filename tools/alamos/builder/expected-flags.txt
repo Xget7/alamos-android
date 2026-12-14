@@ -1,0 +1,16 @@
+# Flag states this build depends on. check-flags.sh fails the build unless each one holds.
+# <module directory under out/soong/.intermediates> <flag> <state> <permission>
+frameworks/base/android.companion.virtualdevice.flags-aconfig android.companion.virtualdevice.flags.computer_control_access ENABLED READ_ONLY
+frameworks/base/android.companion.virtualdevice.flags-aconfig android.companion.virtualdevice.flags.computer_control_per_app_consent DISABLED READ_ONLY
+frameworks/base/services/accessibility/com_android_server_accessibility_flags com.android.server.accessibility.track_proxyed_clients_in_a11y_user_state ENABLED READ_ONLY
+release RELEASE_PACKAGE_COMPUTER_CONTROL true
+frameworks/base/libs/WindowManager/Shell/aconfig/com_android_wm_shell_flags com.android.wm.shell.enable_taskbar_on_phones ENABLED READ_ONLY
+frameworks/base/libs/WindowManager/Shell/aconfig/com_android_wm_shell_flags com.android.wm.shell.enable_tiny_taskbar DISABLED READ_ONLY
+frameworks/base/libs/WindowManager/Shell/aconfig/com_android_wm_shell_flags com.android.wm.shell.enable_bubble_bar_on_phones DISABLED READ_ONLY
+frameworks/base/android.app.appfunctions.flags-aconfig android.app.appfunctions.flags.enable_app_function_manager ENABLED READ_ONLY
+frameworks/base/android.app.appfunctions.flags-aconfig android.app.appfunctions.flags.enable_app_function_permission_v2 ENABLED READ_ONLY
+frameworks/base/android.app.appfunctions.flags-aconfig android.app.appfunctions.flags.enable_dynamic_app_functions ENABLED READ_ONLY
+frameworks/base/android.permission.flags-aconfig android.permission.flags.app_function_access_api_enabled DISABLED READ_ONLY
+frameworks/base/android.permission.flags-aconfig android.permission.flags.device_aware_permission_apis_enabled ENABLED READ_ONLY
+frameworks/base/android.permission.flags-aconfig android.permission.flags.device_aware_permissions_enabled ENABLED READ_ONLY
+frameworks/av/media/audio/aconfig/android.media.audiopolicy-aconfig android.media.audiopolicy.record_audio_device_aware_permission ENABLED READ_ONLY

@@ -1,0 +1,15 @@
+diff --git a/PermissionController/res/xml/roles.xml b/PermissionController/res/xml/roles.xml
+index dadfd1b..450f3ea 100644
+--- a/PermissionController/res/xml/roles.xml
++++ b/PermissionController/res/xml/roles.xml
+@@ -163,6 +163,10 @@
+                 featureFlag="android.app.Flags.statusbarApiShowPowerMenu" />
+             <permission name="android.permission.MANAGE_ASSISTANT_AUDIO"
+                 featureFlag="android.media.audio.Flags.manageAssistantAudioPermission" />
++            <permission name="android.permission.DISCOVER_APP_FUNCTIONS"
++                featureFlag="android.app.appfunctions.flags.Flags.enableAppFunctionPermissionV2" />
++            <permission name="android.permission.EXECUTE_APP_FUNCTIONS_SYSTEM"
++                featureFlag="android.app.appfunctions.flags.Flags.enableAppFunctionPermissionV2" />
+         </permissions>
+         <app-op-permissions>
+             <app-op-permission name="android.permission.SYSTEM_ALERT_WINDOW" />

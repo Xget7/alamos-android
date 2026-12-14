@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AlamosAgent may open ComputerControl sessions and automate any app. The framework reads
+         this list on debuggable builds only. The digest is the SHA-256 of the DER certificate that
+         signs AlamosAgent: the platform's default test key,
+         build/make/target/product/security/testkey.x509.pem. -->
+    <string-array name="config_computerControlKnownSuperAgents" translatable="false">
+        <item>app.alamos.agent:A40DA80A59D170CAA950CF15C18C454D47A39B26989D8B640ECD745BA71BF5DC</item>
+    </string-array>
+
+    <!-- AlamosAgent receives the notifications of every app, as input for the planner.
+         The framework reads this list on first boot, after a wipe, and for a new user.
+         com.android.launcher3 is the platform default and stays in the list. -->
+    <string name="config_defaultListenerAccessPackages" translatable="false">com.android.launcher3:app.alamos.agent</string>
+
+    <integer name="config_longPressOnPowerBehavior">5</integer>
+    <integer name="config_keyChordPowerVolumeUp">2</integer>
+
+    <string name="config_defaultAssistant" translatable="false">app.alamos.agent</string>
+
+    <string name="config_icon_mask" translatable="false">M28.57,0 L71.43,0 C87.21,0 100,12.79 100,28.57 L100,71.43 C100,87.21 87.21,100 71.43,100 L28.57,100 C12.79,100 0,87.21 0,71.43 L0,28.57 C0,12.79 12.79,0 28.57,0 Z</string>
+    <string-array name="theming_defaults">
+        <item>*|MONOCHROMATIC|home_wallpaper</item>
+    </string-array>
+</resources>

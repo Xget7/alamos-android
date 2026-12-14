@@ -1,0 +1,812 @@
+diff --git a/Android.bp b/Android.bp
+index a1baa30..17a2933 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -31,6 +31,7 @@ android_app {
+ 
+     static_libs: [
+         "com.android.phone.common-lib",
++        "alamos_app_functions",
+ 
+         "com.google.android.material_material",
+         "androidx.transition_transition",
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index db16cf1..d4d2c32 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -457,6 +457,21 @@
+             android:name=".ContactSaveService"
+             android:exported="false"/>
+ 
++        <service
++            android:name=".alamosfunctions.ContactsFunctions"
++            android:exported="true"
++            android:permission="android.permission.BIND_APP_FUNCTION_SERVICE">
++            <property
++                android:name="android.app.appfunctions.v2"
++                android:value="app_functions_v2.xml" />
++            <property
++                android:name="android.app.appfunctions.schema"
++                android:value="app_functions_schema.xsd" />
++            <intent-filter>
++                <action android:name="android.app.appfunctions.AppFunctionService" />
++            </intent-filter>
++        </service>
++
+         <!-- Service to import contacts from the SIM card -->
+         <service
+             android:name=".SimImportService"
+diff --git a/assets/app_functions_schema.xsd b/assets/app_functions_schema.xsd
+new file mode 100644
+index 0000000..1f52ef8
+--- /dev/null
++++ b/assets/app_functions_schema.xsd
+@@ -0,0 +1,124 @@
++<?xml version="1.0" encoding="UTF-8"?><!--
++  Copyright 2025 The Android Open Source Project
++
++  Licensed under the Apache License, Version 2.0 (the "License");
++  you may not use this file except in compliance with the License.
++  You may obtain a copy of the License at
++
++       http://www.apache.org/licenses/LICENSE-2.0
++
++  Unless required by applicable law or agreed to in writing, software
++  distributed under the License is distributed on an "AS IS" BASIS,
++  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++  See the License for the specific language governing permissions and
++  limitations under the License.
++  -->
++
++<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
++
++    <!--
++    This file lists down the current schema for representing metadata for an AppFunction
++    as understood by the AppSearch indexer.
++
++    Rules to modify this file:
++
++    1. Legacy properties of AppFunctionStaticMetadata should not be removed/renamed/modified.
++
++    2. Self referencing document schemas like AppFunctionDataTypeMetadata can not be indexed or
++       tokenized.
++
++    3. Refer to AppSearchSchema class for deciding the right value of attributes like
++       cardinality, indexingType, tokenizerType, etc. These can differ based on the type of
++       property.
++    -->
++
++    <!-- Definition for AppFunctionDataTypeMetadataDocument -->
++    <xs:documentType name="AppFunctionNamedDataTypeMetadataDocument">
++        <xs:element name="name" cardinality="2" type="xs:string" />
++        <xs:element name="dataTypeMetadata" cardinality="2"
++            type="appfn:AppFunctionDataTypeMetadataDocument" />
++    </xs:documentType>
++
++    <!-- Definition for AppFunctionDataTypeMetadataDocument -->
++    <xs:documentType name="AppFunctionDataTypeMetadataDocument">
++        <xs:element name="type" cardinality="3" type="xs:long" />
++        <xs:element name="itemType" cardinality="2"
++            type="appfn:AppFunctionDataTypeMetadataDocument" />
++        <xs:element name="properties" cardinality="1"
++            type="appfn:AppFunctionNamedDataTypeMetadataDocument" />
++        <xs:element name="allOf" cardinality="1" type="appfn:AppFunctionDataTypeMetadataDocument" />
++        <xs:element name="oneOf" cardinality="1" type="appfn:AppFunctionDataTypeMetadataDocument" />
++        <xs:element name="required" cardinality="1" type="xs:string" />
++        <xs:element name="dataTypeReference" cardinality="2" type="xs:string" />
++        <xs:element name="isNullable" cardinality="2" type="xs:boolean" />
++        <xs:element name="objectQualifiedName" cardinality="2" type="xs:string" />
++        <xs:element name="description" cardinality="2" type="xs:string" />
++        <xs:element name="enumValues" cardinality="1" type="xs:string" />
++    </xs:documentType>
++
++    <!-- Definition for AppFunctionParameterMetadataDocument -->
++    <xs:documentType name="AppFunctionParameterMetadataDocument">
++        <xs:element name="name" cardinality="2" type="xs:string" />
++        <xs:element name="isRequired" cardinality="2" type="xs:boolean" />
++        <xs:element name="dataTypeMetadata" cardinality="2"
++            type="appfn:AppFunctionDataTypeMetadataDocument" />
++        <xs:element name="description" cardinality="2" type="xs:string" />
++    </xs:documentType>
++
++    <!-- Definition for AppFunctionResponseMetadataDocument -->
++    <xs:documentType name="AppFunctionResponseMetadataDocument">
++        <xs:element name="isNullable" cardinality="2" type="xs:boolean" />
++        <xs:element name="valueType" cardinality="2"
++            type="appfn:AppFunctionDataTypeMetadataDocument" />
++        <xs:element name="description" cardinality="2" type="xs:string" />
++    </xs:documentType>
++
++    <!-- Definition for AppFunctionDeprecationMetadataDocument -->
++    <xs:documentType name="AppFunctionDeprecationMetadataDocument">
++        <xs:element name="message" cardinality="2" type="xs:string" />
++    </xs:documentType>
++
++    <!-- Definition for AppFunctionComponentMetadataDocument -->
++    <xs:documentType name="AppFunctionComponentMetadataDocument">
++        <xs:element name="dataTypes" cardinality="1"
++            type="appfn:AppFunctionNamedDataTypeMetadataDocument" />
++        <xs:element name="mobileApplicationQualifiedId" cardinality="2" joinableValueType="1"
++            type="xs:string" />
++        <xs:element name="packageName" cardinality="2" indexingType="1" tokenizerType="2"
++            type="xs:string" />
++    </xs:documentType>
++
++    <!-- Definition for AppFunctionStaticMetadata -->
++    <xs:documentType name="AppFunctionStaticMetadata">
++        <!-- Start of legacy properties. These should not be removed/renamed/modified to maintain
++        compatibility with legacy document schema defined in platform.-->
++        <xs:element name="functionId" cardinality="2" indexingType="1" tokenizerType="2"
++            type="xs:string" />
++        <xs:element name="packageName" cardinality="2" indexingType="1" tokenizerType="2"
++            type="xs:string" />
++        <xs:element name="schemaName" cardinality="2" indexingType="1" tokenizerType="2"
++            type="xs:string" />
++        <xs:element name="schemaVersion" cardinality="2" indexingType="1" type="xs:long" />
++        <xs:element name="schemaCategory" cardinality="2" indexingType="1" tokenizerType="2"
++            type="xs:string" />
++        <xs:element name="enabledByDefault" cardinality="2" type="xs:boolean" />
++        <xs:element name="restrictCallersWithExecuteAppFunctions" cardinality="2"
++            type="xs:boolean" />
++        <xs:element name="displayNameStringRes" cardinality="2" type="xs:long" />
++        <xs:element name="mobileApplicationQualifiedId" cardinality="2" joinableValueType="1"
++            type="xs:string" />
++        <!-- End of legacy properties.-->
++
++        <xs:element name="description" cardinality="2" type="xs:string" />
++        <xs:element name="parameters" cardinality="1"
++            type="appfn:AppFunctionParameterMetadataDocument" />
++        <xs:element name="response" cardinality="2"
++            type="appfn:AppFunctionResponseMetadataDocument" />
++        <xs:element name="deprecation" cardinality="2"
++            type="appfn:AppFunctionDeprecationMetadataDocument" />
++        <xs:element name="alamosStandard" cardinality="2" type="xs:long" />
++        <xs:element name="alamosClass" cardinality="2" type="xs:string" />
++        <xs:element name="alamosFor" cardinality="2" type="xs:string" />
++        <xs:element name="alamosShows" cardinality="2" type="xs:boolean" />
++    </xs:documentType>
++</xs:schema>
+diff --git a/assets/app_functions_v2.xml b/assets/app_functions_v2.xml
+new file mode 100644
+index 0000000..7f56a41
+--- /dev/null
++++ b/assets/app_functions_v2.xml
+@@ -0,0 +1,152 @@
++<?xml version="1.0" encoding="utf-8"?>
++<appfunctions>
++    <appfunction>
++        <id>findContacts</id>
++        <functionId>findContacts</functionId>
++        <enabledByDefault>true</enabledByDefault>
++        <alamosStandard>1</alamosStandard>
++        <alamosClass>read</alamosClass>
++        <description>Finds up to 10 contacts of the Contacts app by a part of a name or by a phone number.</description>
++        <parameters>
++            <id>findContacts/parameters/query</id>
++            <name>query</name>
++            <isRequired>true</isRequired>
++            <description>A part of a contact name or a phone number. Format: text of 1 to 2000 characters.</description>
++            <dataTypeMetadata>
++                <id>findContacts/parameters/query/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <response>
++            <id>findContacts/response</id>
++            <isNullable>false</isNullable>
++            <description>A list of contacts with id, name, phones and starred.</description>
++            <valueType>
++                <id>findContacts/response/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </valueType>
++        </response>
++    </appfunction>
++    <appfunction>
++        <id>getContact</id>
++        <functionId>getContact</functionId>
++        <enabledByDefault>true</enabledByDefault>
++        <alamosStandard>1</alamosStandard>
++        <alamosClass>read</alamosClass>
++        <description>Reads one contact of the Contacts app with its phone numbers and email addresses.</description>
++        <parameters>
++            <id>getContact/parameters/id</id>
++            <name>id</name>
++            <isRequired>true</isRequired>
++            <description>The id of the contact. Format: an id that a function of this app returned.</description>
++            <dataTypeMetadata>
++                <id>getContact/parameters/id/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <response>
++            <id>getContact/response</id>
++            <isNullable>false</isNullable>
++            <description>The contact as JSON with id, name, phones, emails and starred.</description>
++            <valueType>
++                <id>getContact/response/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </valueType>
++        </response>
++    </appfunction>
++    <appfunction>
++        <id>addContact</id>
++        <functionId>addContact</functionId>
++        <enabledByDefault>true</enabledByDefault>
++        <alamosStandard>1</alamosStandard>
++        <alamosClass>reversible</alamosClass>
++        <description>Saves a new contact in the Contacts app with a name, an optional phone number and an optional email address.</description>
++        <parameters>
++            <id>addContact/parameters/name</id>
++            <name>name</name>
++            <isRequired>true</isRequired>
++            <description>The full name of the new contact. Format: text of 1 to 2000 characters.</description>
++            <dataTypeMetadata>
++                <id>addContact/parameters/name/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <parameters>
++            <id>addContact/parameters/phone</id>
++            <name>phone</name>
++            <isRequired>false</isRequired>
++            <description>The phone number of the new contact. Format: a phone number.</description>
++            <dataTypeMetadata>
++                <id>addContact/parameters/phone/type</id>
++                <type>8</type>
++                <isNullable>true</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <parameters>
++            <id>addContact/parameters/email</id>
++            <name>email</name>
++            <isRequired>false</isRequired>
++            <description>The email address of the new contact. Format: text of 1 to 2000 characters.</description>
++            <dataTypeMetadata>
++                <id>addContact/parameters/email/type</id>
++                <type>8</type>
++                <isNullable>true</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <response>
++            <id>addContact/response</id>
++            <isNullable>false</isNullable>
++            <description>The new contact as JSON with id and name.</description>
++            <valueType>
++                <id>addContact/response/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </valueType>
++        </response>
++    </appfunction>
++    <appfunction>
++        <id>setContactStarred</id>
++        <functionId>setContactStarred</functionId>
++        <enabledByDefault>true</enabledByDefault>
++        <alamosStandard>1</alamosStandard>
++        <alamosClass>reversible</alamosClass>
++        <description>Marks a contact of the Contacts app as a favorite or removes the favorite mark.</description>
++        <parameters>
++            <id>setContactStarred/parameters/id</id>
++            <name>id</name>
++            <isRequired>true</isRequired>
++            <description>The id of the contact. Format: an id that a function of this app returned.</description>
++            <dataTypeMetadata>
++                <id>setContactStarred/parameters/id/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <parameters>
++            <id>setContactStarred/parameters/starred</id>
++            <name>starred</name>
++            <isRequired>true</isRequired>
++            <description>True to mark the contact as a favorite, false to remove the mark. Format: true or false.</description>
++            <dataTypeMetadata>
++                <id>setContactStarred/parameters/starred/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <response>
++            <id>setContactStarred/response</id>
++            <isNullable>false</isNullable>
++            <description>The contact as JSON with id, name and starred.</description>
++            <valueType>
++                <id>setContactStarred/response/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </valueType>
++        </response>
++    </appfunction>
++</appfunctions>
+diff --git a/assets/alamos_functions.json b/assets/alamos_functions.json
+new file mode 100644
+index 0000000..b9e0728
+--- /dev/null
++++ b/assets/alamos_functions.json
+@@ -0,0 +1,44 @@
++{
++  "standard": 1,
++  "functions": [
++    {
++      "id": "findContacts",
++      "class": "read",
++      "does": "Finds up to 10 contacts of the Contacts app by a part of a name or by a phone number.",
++      "params": [
++        {"name": "query", "format": "text", "required": true, "does": "A part of a contact name or a phone number."}
++      ],
++      "returns": "A list of contacts with id, name, phones and starred."
++    },
++    {
++      "id": "getContact",
++      "class": "read",
++      "does": "Reads one contact of the Contacts app with its phone numbers and email addresses.",
++      "params": [
++        {"name": "id", "format": "id", "required": true, "does": "The id of the contact."}
++      ],
++      "returns": "The contact as JSON with id, name, phones, emails and starred."
++    },
++    {
++      "id": "addContact",
++      "class": "reversible",
++      "does": "Saves a new contact in the Contacts app with a name, an optional phone number and an optional email address.",
++      "params": [
++        {"name": "name", "format": "text", "required": true, "does": "The full name of the new contact."},
++        {"name": "phone", "format": "phone", "does": "The phone number of the new contact."},
++        {"name": "email", "format": "text", "does": "The email address of the new contact."}
++      ],
++      "returns": "The new contact as JSON with id and name."
++    },
++    {
++      "id": "setContactStarred",
++      "class": "reversible",
++      "does": "Marks a contact of the Contacts app as a favorite or removes the favorite mark.",
++      "params": [
++        {"name": "id", "format": "id", "required": true, "does": "The id of the contact."},
++        {"name": "starred", "format": "bool", "required": true, "does": "True to mark the contact as a favorite, false to remove the mark."}
++      ],
++      "returns": "The contact as JSON with id, name and starred."
++    }
++  ]
++}
+diff --git a/src/com/android/contacts/alamosfunctions/ContactStore.java b/src/com/android/contacts/alamosfunctions/ContactStore.java
+new file mode 100644
+index 0000000..0834ccc
+--- /dev/null
++++ b/src/com/android/contacts/alamosfunctions/ContactStore.java
+@@ -0,0 +1,404 @@
++package com.android.contacts.alamosfunctions;
++
++import android.content.ContentProviderOperation;
++import android.content.ContentProviderResult;
++import android.content.ContentResolver;
++import android.content.ContentUris;
++import android.content.ContentValues;
++import android.content.Context;
++import android.content.OperationApplicationException;
++import android.database.Cursor;
++import android.net.Uri;
++import android.os.RemoteException;
++import android.provider.ContactsContract;
++import android.provider.ContactsContract.CommonDataKinds.Email;
++import android.provider.ContactsContract.CommonDataKinds.Phone;
++import android.provider.ContactsContract.CommonDataKinds.StructuredName;
++import android.provider.ContactsContract.Contacts;
++import android.provider.ContactsContract.Data;
++import android.provider.ContactsContract.PhoneLookup;
++import android.provider.ContactsContract.Profile;
++import android.provider.ContactsContract.RawContacts;
++
++import app.alamos.functions.Failure;
++import app.alamos.functions.Reply;
++
++import com.android.contacts.compat.PinnedPositionsCompat;
++import com.android.contacts.editor.ContactEditorUtils;
++import com.android.contacts.model.AccountTypeManager;
++import com.android.contacts.model.account.AccountInfo;
++import com.android.contacts.model.account.AccountWithDataSet;
++
++import com.google.common.util.concurrent.Futures;
++
++import java.util.ArrayList;
++import java.util.Collections;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Map;
++import java.util.Set;
++import java.util.regex.Pattern;
++
++public final class ContactStore {
++    static final String FUNCTION_FIND_CONTACTS = "findContacts";
++    static final String FUNCTION_GET_CONTACT = "getContact";
++    static final String FUNCTION_ADD_CONTACT = "addContact";
++    static final String FUNCTION_SET_CONTACT_STARRED = "setContactStarred";
++
++    static final String PARAM_QUERY = "query";
++    static final String PARAM_ID = "id";
++    static final String PARAM_NAME = "name";
++    static final String PARAM_PHONE = "phone";
++    static final String PARAM_EMAIL = "email";
++    static final String PARAM_STARRED = "starred";
++
++    private static final String KEY_ID = "id";
++    private static final String KEY_NAME = "name";
++    private static final String KEY_PHONES = "phones";
++    private static final String KEY_EMAILS = "emails";
++    private static final String KEY_STARRED = "starred";
++
++    private static final int MAX_CONTACTS = 10;
++    private static final int MAX_PHONES = 5;
++    private static final int MAX_EMAILS = 5;
++    private static final int RAW_CONTACT_OPERATION = 0;
++    private static final int FIRST_COLUMN = 0;
++    private static final long NO_CONTACT = -1;
++    private static final String EMPTY = "";
++
++    private static final String NO_ROW = "The contacts provider did not answer the query.";
++    private static final String NO_CONTACT_ROW = "There is no contact with the id ";
++    private static final String BAD_ID = "The id is not a contact id: ";
++    private static final String SAVE_FAILED = "The contacts provider did not store the contact.";
++    private static final String NO_NEW_ID = "The provider stored the contact but returned no contact id.";
++    private static final String QUESTION = "?";
++    private static final String EQUALS_ARGUMENT = "=?";
++    private static final String SEPARATOR = ",";
++    private static final String IN_OPEN = " IN (";
++    private static final String CLOSE = ")";
++    private static final String ASCENDING = " ASC";
++    private static final String DESCENDING = " DESC";
++
++    private static final Pattern NUMBER_SHAPE =
++            Pattern.compile("(?=.*[0-9])[+0-9()\\-. ]{1,40}");
++
++    private static final String[] ID_PROJECTION = new String[] {
++            Contacts._ID,
++    };
++
++    private static final String[] CONTACT_PROJECTION = new String[] {
++            Contacts._ID,
++            Contacts.DISPLAY_NAME_PRIMARY,
++            Contacts.STARRED,
++    };
++    private static final int CONTACT_ID_COLUMN = 0;
++    private static final int CONTACT_NAME_COLUMN = 1;
++    private static final int CONTACT_STARRED_COLUMN = 2;
++
++    private static final String[] RAW_CONTACT_PROJECTION = new String[] {
++            RawContacts.CONTACT_ID,
++    };
++
++    private static final String[] PHONE_PROJECTION = new String[] {
++            Phone.CONTACT_ID,
++            Phone.NUMBER,
++    };
++    private static final int PHONE_CONTACT_COLUMN = 0;
++    private static final int PHONE_NUMBER_COLUMN = 1;
++    private static final String PHONE_ORDER =
++            Phone.CONTACT_ID + ASCENDING + SEPARATOR + Phone.IS_SUPER_PRIMARY + DESCENDING;
++
++    private static final String[] EMAIL_PROJECTION = new String[] {
++            Email.ADDRESS,
++    };
++    private static final int EMAIL_ADDRESS_COLUMN = 0;
++    private static final String EMAIL_ORDER = Email.IS_PRIMARY + DESCENDING;
++
++    private ContactStore() {
++    }
++
++    static Reply find(Context context, String query) throws Failure {
++        ContentResolver resolver = context.getContentResolver();
++        List<Long> ids = new ArrayList<>();
++        collect(resolver, Contacts.CONTENT_FILTER_URI.buildUpon().appendPath(query).build(), ids);
++        if (ids.size() < MAX_CONTACTS && looksLikeNumber(query)) {
++            collect(resolver, PhoneLookup.CONTENT_FILTER_URI.buildUpon().appendPath(query).build(),
++                    ids);
++        }
++        return Reply.items(items(resolver, read(resolver, ids)));
++    }
++
++    static Reply contact(Context context, String id) throws Failure {
++        ContentResolver resolver = context.getContentResolver();
++        long contactId = contactId(id);
++        ContactRow row = read(resolver, contactId, id);
++        return Reply.of()
++                .put(KEY_ID, id)
++                .put(KEY_NAME, name(row.name))
++                .put(KEY_PHONES, phones(resolver, contactId))
++                .put(KEY_EMAILS, emails(resolver, contactId))
++                .put(KEY_STARRED, row.starred);
++    }
++
++    static Reply add(Context context, String name, String phone, String email) throws Failure {
++        ContentResolver resolver = context.getContentResolver();
++        ArrayList<ContentProviderOperation> operations = new ArrayList<>();
++        operations.add(rawContact(account(context)));
++        operations.add(data(StructuredName.CONTENT_ITEM_TYPE, StructuredName.DISPLAY_NAME, name));
++        if (phone != null) {
++            operations.add(data(Phone.CONTENT_ITEM_TYPE, Phone.NUMBER, phone));
++        }
++        if (email != null) {
++            operations.add(data(Email.CONTENT_ITEM_TYPE, Email.ADDRESS, email));
++        }
++        ContentProviderResult[] results;
++        try {
++            results = resolver.applyBatch(ContactsContract.AUTHORITY, operations);
++        } catch (RemoteException | OperationApplicationException error) {
++            throw Failure.unavailable(SAVE_FAILED);
++        }
++        if (results == null || results.length == 0 || results[FIRST_COLUMN].uri == null) {
++            throw Failure.unavailable(SAVE_FAILED);
++        }
++        long contactId = contactId(resolver, results[FIRST_COLUMN].uri);
++        if (contactId == NO_CONTACT) {
++            throw Failure.unavailable(NO_NEW_ID);
++        }
++        ContactRow row = read(resolver, contactId, Long.toString(contactId));
++        return Reply.of()
++                .put(KEY_ID, Long.toString(contactId))
++                .put(KEY_NAME, row.name == null ? name : row.name);
++    }
++
++    static Reply setStarred(Context context, String id, boolean starred) throws Failure {
++        ContentResolver resolver = context.getContentResolver();
++        long contactId = contactId(id);
++        read(resolver, contactId, id);
++        ContentValues values = new ContentValues(1);
++        values.put(Contacts.STARRED, starred);
++        resolver.update(ContentUris.withAppendedId(Contacts.CONTENT_URI, contactId), values, null,
++                null);
++        if (contactId >= Profile.MIN_ID) {
++            PinnedPositionsCompat.undemote(resolver, contactId);
++        }
++        ContactRow row = read(resolver, contactId, id);
++        return Reply.of()
++                .put(KEY_ID, id)
++                .put(KEY_NAME, name(row.name))
++                .put(KEY_STARRED, row.starred);
++    }
++
++    private static void collect(ContentResolver resolver, Uri uri, List<Long> ids) throws Failure {
++        try (Cursor cursor = resolver.query(uri, ID_PROJECTION, null, null, null)) {
++            if (cursor == null) {
++                throw Failure.unavailable(NO_ROW);
++            }
++            while (ids.size() < MAX_CONTACTS && cursor.moveToNext()) {
++                long id = cursor.getLong(FIRST_COLUMN);
++                if (!ids.contains(id)) {
++                    ids.add(id);
++                }
++            }
++        }
++    }
++
++    private static Map<Long, ContactRow> read(ContentResolver resolver, List<Long> ids)
++            throws Failure {
++        Map<Long, ContactRow> found = new LinkedHashMap<>();
++        if (ids.isEmpty()) {
++            return found;
++        }
++        String[] arguments = new String[ids.size()];
++        int index = 0;
++        for (Long id : ids) {
++            arguments[index++] = Long.toString(id);
++        }
++        String selection = Contacts._ID + IN_OPEN + placeholders(arguments.length) + CLOSE;
++        try (Cursor cursor = resolver.query(Contacts.CONTENT_URI, CONTACT_PROJECTION, selection,
++                arguments, null)) {
++            if (cursor == null) {
++                throw Failure.unavailable(NO_ROW);
++            }
++            while (cursor.moveToNext()) {
++                found.put(cursor.getLong(CONTACT_ID_COLUMN),
++                        new ContactRow(cursor.getString(CONTACT_NAME_COLUMN),
++                                cursor.getInt(CONTACT_STARRED_COLUMN) != 0));
++            }
++        }
++        Map<Long, ContactRow> ordered = new LinkedHashMap<>();
++        for (Long id : ids) {
++            ContactRow row = found.get(id);
++            if (row != null) {
++                ordered.put(id, row);
++            }
++        }
++        return ordered;
++    }
++
++    private static List<Reply> items(ContentResolver resolver, Map<Long, ContactRow> rows)
++            throws Failure {
++        Map<Long, List<String>> numbers = phones(resolver, rows.keySet());
++        List<Reply> items = new ArrayList<>();
++        for (Map.Entry<Long, ContactRow> entry : rows.entrySet()) {
++            List<String> listed = numbers.get(entry.getKey());
++            Reply item = Reply.of()
++                    .put(KEY_ID, Long.toString(entry.getKey()))
++                    .put(KEY_NAME, name(entry.getValue().name))
++                    .put(KEY_PHONES, listed == null ? Collections.<String>emptyList() : listed);
++            if (entry.getValue().starred) {
++                item.put(KEY_STARRED, true);
++            }
++            items.add(item);
++        }
++        return items;
++    }
++
++    private static ContactRow read(ContentResolver resolver, long contactId, String id)
++            throws Failure {
++        Uri uri = ContentUris.withAppendedId(Contacts.CONTENT_URI, contactId);
++        try (Cursor cursor = resolver.query(uri, CONTACT_PROJECTION, null, null, null)) {
++            if (cursor == null) {
++                throw Failure.unavailable(NO_ROW);
++            }
++            if (!cursor.moveToFirst()) {
++                throw Failure.notFound(NO_CONTACT_ROW + id);
++            }
++            return new ContactRow(cursor.getString(CONTACT_NAME_COLUMN),
++                    cursor.getInt(CONTACT_STARRED_COLUMN) != 0);
++        }
++    }
++
++    private static Map<Long, List<String>> phones(ContentResolver resolver, Set<Long> ids)
++            throws Failure {
++        Map<Long, List<String>> numbers = new LinkedHashMap<>();
++        if (ids.isEmpty()) {
++            return numbers;
++        }
++        String[] arguments = new String[ids.size()];
++        int index = 0;
++        for (Long id : ids) {
++            arguments[index++] = Long.toString(id);
++        }
++        String selection = Phone.CONTACT_ID + IN_OPEN + placeholders(arguments.length) + CLOSE;
++        try (Cursor cursor = resolver.query(Phone.CONTENT_URI, PHONE_PROJECTION, selection,
++                arguments, PHONE_ORDER)) {
++            if (cursor == null) {
++                throw Failure.unavailable(NO_ROW);
++            }
++            while (cursor.moveToNext()) {
++                long id = cursor.getLong(PHONE_CONTACT_COLUMN);
++                List<String> listed = numbers.get(id);
++                if (listed == null) {
++                    listed = new ArrayList<>();
++                    numbers.put(id, listed);
++                }
++                String number = cursor.getString(PHONE_NUMBER_COLUMN);
++                if (listed.size() < MAX_PHONES && number != null) {
++                    listed.add(number);
++                }
++            }
++        }
++        return numbers;
++    }
++
++    private static List<String> phones(ContentResolver resolver, long contactId) throws Failure {
++        Map<Long, List<String>> numbers = phones(resolver, Collections.singleton(contactId));
++        List<String> listed = numbers.get(contactId);
++        return listed == null ? Collections.<String>emptyList() : listed;
++    }
++
++    private static List<String> emails(ContentResolver resolver, long contactId) throws Failure {
++        List<String> addresses = new ArrayList<>();
++        String selection = Email.CONTACT_ID + EQUALS_ARGUMENT;
++        try (Cursor cursor = resolver.query(Email.CONTENT_URI, EMAIL_PROJECTION, selection,
++                new String[] {Long.toString(contactId)}, EMAIL_ORDER)) {
++            if (cursor == null) {
++                throw Failure.unavailable(NO_ROW);
++            }
++            while (cursor.moveToNext() && addresses.size() < MAX_EMAILS) {
++                String address = cursor.getString(EMAIL_ADDRESS_COLUMN);
++                if (address != null) {
++                    addresses.add(address);
++                }
++            }
++        }
++        return addresses;
++    }
++
++    private static AccountWithDataSet account(Context context) {
++        List<AccountInfo> insertable = Futures.getUnchecked(
++                AccountTypeManager.getInstance(context)
++                        .filterAccountsAsync(AccountTypeManager.insertableFilter(context)));
++        return ContactEditorUtils.create(context)
++                .getOnlyOrDefaultAccount(AccountInfo.extractAccounts(insertable));
++    }
++
++    private static ContentProviderOperation rawContact(AccountWithDataSet account) {
++        ContentValues values = new ContentValues();
++        if (account != null) {
++            values.put(RawContacts.ACCOUNT_NAME, account.name);
++            values.put(RawContacts.ACCOUNT_TYPE, account.type);
++            values.put(RawContacts.DATA_SET, account.dataSet);
++        }
++        return ContentProviderOperation.newInsert(RawContacts.CONTENT_URI)
++                .withYieldAllowed(true)
++                .withValues(values)
++                .build();
++    }
++
++    private static ContentProviderOperation data(String mimeType, String column, String value) {
++        return ContentProviderOperation.newInsert(Data.CONTENT_URI)
++                .withValueBackReference(Data.RAW_CONTACT_ID, RAW_CONTACT_OPERATION)
++                .withValue(Data.MIMETYPE, mimeType)
++                .withValue(column, value)
++                .build();
++    }
++
++    private static long contactId(ContentResolver resolver, Uri rawContactUri) {
++        long contactId = NO_CONTACT;
++        try (Cursor cursor = resolver.query(rawContactUri, RAW_CONTACT_PROJECTION, null, null,
++                null)) {
++            if (cursor != null && cursor.moveToFirst()) {
++                contactId = cursor.getLong(FIRST_COLUMN);
++            }
++        }
++        return contactId;
++    }
++
++    private static long contactId(String id) throws Failure {
++        try {
++            return Long.parseLong(id);
++        } catch (NumberFormatException error) {
++            throw Failure.invalid(BAD_ID + id);
++        }
++    }
++
++    private static boolean looksLikeNumber(String query) {
++        return NUMBER_SHAPE.matcher(query).matches();
++    }
++
++    private static String placeholders(int count) {
++        StringBuilder written = new StringBuilder();
++        for (int index = 0; index < count; index++) {
++            if (index > 0) {
++                written.append(SEPARATOR);
++            }
++            written.append(QUESTION);
++        }
++        return written.toString();
++    }
++
++    private static String name(String name) {
++        return name == null ? EMPTY : name;
++    }
++
++    private static final class ContactRow {
++        final String name;
++        final boolean starred;
++
++        ContactRow(String name, boolean starred) {
++            this.name = name;
++            this.starred = starred;
++        }
++    }
++}
+diff --git a/src/com/android/contacts/alamosfunctions/ContactsFunctions.java b/src/com/android/contacts/alamosfunctions/ContactsFunctions.java
+new file mode 100644
+index 0000000..3028615
+--- /dev/null
++++ b/src/com/android/contacts/alamosfunctions/ContactsFunctions.java
+@@ -0,0 +1,20 @@
++package com.android.contacts.alamosfunctions;
++
++import app.alamos.functions.service.AlamosFunctionService;
++import app.alamos.functions.service.Registry;
++
++public final class ContactsFunctions extends AlamosFunctionService {
++    @Override
++    protected void register(Registry registry) {
++        registry.add(ContactStore.FUNCTION_FIND_CONTACTS,
++                args -> ContactStore.find(this, args.text(ContactStore.PARAM_QUERY)));
++        registry.add(ContactStore.FUNCTION_GET_CONTACT,
++                args -> ContactStore.contact(this, args.text(ContactStore.PARAM_ID)));
++        registry.add(ContactStore.FUNCTION_ADD_CONTACT,
++                args -> ContactStore.add(this, args.text(ContactStore.PARAM_NAME),
++                        args.text(ContactStore.PARAM_PHONE), args.text(ContactStore.PARAM_EMAIL)));
++        registry.add(ContactStore.FUNCTION_SET_CONTACT_STARRED,
++                args -> ContactStore.setStarred(this, args.text(ContactStore.PARAM_ID),
++                        args.flag(ContactStore.PARAM_STARRED, false)));
++    }
++}

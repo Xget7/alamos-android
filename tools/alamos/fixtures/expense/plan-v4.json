@@ -1,0 +1,13 @@
+{"v":4,"steps":[
+ {"do":"open","app":"app.alamos.expense.mercury"},
+ {"do":"read_rows"},
+ {"do":"open","app":"app.alamos.expense.photos"},
+ {"do":"read_images"},
+ {"do":"open","app":"app.alamos.expense.mercury"},
+ {"do":"each_match"},
+ {"do":"tap_row","goal":{"shown":"ATTACH RECEIPT"},"class":"read"},
+ {"do":"tap","at":"ATTACH RECEIPT","goal":{"shown":"Select a receipt"},"class":"read"},
+ {"do":"tap_image","goal":{"gone":"Select a receipt"},"class":"reversible"},
+ {"do":"tap","at":"MARK EXPENSED","goal":{"gone":"MARK EXPENSED"},"class":"reversible"},
+ {"do":"tap","at":"BACK","goal":{"shown":"SUBMIT REPORT"},"class":"read"}
+]}

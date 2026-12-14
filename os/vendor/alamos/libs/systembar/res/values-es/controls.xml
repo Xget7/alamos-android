@@ -1,0 +1,4 @@
+<resources>
+    <string name="bar_expand">Mostrar los controles de AlamOS</string>
+    <string name="bar_collapse">Ocultar los controles de AlamOS</string>
+</resources>

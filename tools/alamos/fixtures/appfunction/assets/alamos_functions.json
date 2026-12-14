@@ -1,0 +1,20 @@
+{
+  "standard": 1,
+  "functions": [
+    {
+      "id": "saveNote",
+      "class": "reversible",
+      "does": "Replaces the note of the Function Note app with the given text.",
+      "params": [
+        {"name": "text", "format": "text", "required": true, "does": "The new text of the note."}
+      ],
+      "returns": "The note as JSON with text, source and saved_at."
+    },
+    {
+      "id": "getNote",
+      "class": "read",
+      "does": "Reads the note of the Function Note app.",
+      "returns": "The note as JSON with text, source and saved_at."
+    }
+  ]
+}

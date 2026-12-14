@@ -1,0 +1,482 @@
+diff --git a/Android.bp b/Android.bp
+index a82bca6..f1ac569 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -226,6 +226,7 @@ android_app {
+         "androidx.preference_preference",
+         "androidx.recyclerview_recyclerview",
+         "apache-commons-compress",
++        "alamos_app_functions",
+         "com.google.android.material_material",
+         "dagger2",
+         "dialer-apache-mime4j-core",
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index 6c40f9e..6d3295d 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -140,6 +140,21 @@
+             android:name="com.android.dialer.callrecord.impl.CallRecorderService"
+             android:process="com.android.incallui" />
+ 
++        <service
++            android:name="com.android.dialer.alamosfunctions.DialerFunctions"
++            android:exported="true"
++            android:permission="android.permission.BIND_APP_FUNCTION_SERVICE">
++            <property
++                android:name="android.app.appfunctions.v2"
++                android:value="app_functions_v2.xml" />
++            <property
++                android:name="android.app.appfunctions.schema"
++                android:value="app_functions_schema.xsd" />
++            <intent-filter>
++                <action android:name="android.app.appfunctions.AppFunctionService" />
++            </intent-filter>
++        </service>
++
+         <activity
+             android:name="com.android.contacts.common.dialog.CallSubjectDialog"
+             android:exported="true"
+diff --git a/assets/app_functions_schema.xsd b/assets/app_functions_schema.xsd
+new file mode 100644
+index 0000000..1f52ef8
+--- /dev/null
++++ b/assets/app_functions_schema.xsd
+@@ -0,0 +1,124 @@
++<?xml version="1.0" encoding="UTF-8"?><!--
++  Copyright 2025 The Android Open Source Project
++
++  Licensed under the Apache License, Version 2.0 (the "License");
++  you may not use this file except in compliance with the License.
++  You may obtain a copy of the License at
++
++       http://www.apache.org/licenses/LICENSE-2.0
++
++  Unless required by applicable law or agreed to in writing, software
++  distributed under the License is distributed on an "AS IS" BASIS,
++  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++  See the License for the specific language governing permissions and
++  limitations under the License.
++  -->
++
++<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
++
++    <!--
++    This file lists down the current schema for representing metadata for an AppFunction
++    as understood by the AppSearch indexer.
++
++    Rules to modify this file:
++
++    1. Legacy properties of AppFunctionStaticMetadata should not be removed/renamed/modified.
++
++    2. Self referencing document schemas like AppFunctionDataTypeMetadata can not be indexed or
++       tokenized.
++
++    3. Refer to AppSearchSchema class for deciding the right value of attributes like
++       cardinality, indexingType, tokenizerType, etc. These can differ based on the type of
++       property.
++    -->
++
++    <!-- Definition for AppFunctionDataTypeMetadataDocument -->
++    <xs:documentType name="AppFunctionNamedDataTypeMetadataDocument">
++        <xs:element name="name" cardinality="2" type="xs:string" />
++        <xs:element name="dataTypeMetadata" cardinality="2"
++            type="appfn:AppFunctionDataTypeMetadataDocument" />
++    </xs:documentType>
++
++    <!-- Definition for AppFunctionDataTypeMetadataDocument -->
++    <xs:documentType name="AppFunctionDataTypeMetadataDocument">
++        <xs:element name="type" cardinality="3" type="xs:long" />
++        <xs:element name="itemType" cardinality="2"
++            type="appfn:AppFunctionDataTypeMetadataDocument" />
++        <xs:element name="properties" cardinality="1"
++            type="appfn:AppFunctionNamedDataTypeMetadataDocument" />
++        <xs:element name="allOf" cardinality="1" type="appfn:AppFunctionDataTypeMetadataDocument" />
++        <xs:element name="oneOf" cardinality="1" type="appfn:AppFunctionDataTypeMetadataDocument" />
++        <xs:element name="required" cardinality="1" type="xs:string" />
++        <xs:element name="dataTypeReference" cardinality="2" type="xs:string" />
++        <xs:element name="isNullable" cardinality="2" type="xs:boolean" />
++        <xs:element name="objectQualifiedName" cardinality="2" type="xs:string" />
++        <xs:element name="description" cardinality="2" type="xs:string" />
++        <xs:element name="enumValues" cardinality="1" type="xs:string" />
++    </xs:documentType>
++
++    <!-- Definition for AppFunctionParameterMetadataDocument -->
++    <xs:documentType name="AppFunctionParameterMetadataDocument">
++        <xs:element name="name" cardinality="2" type="xs:string" />
++        <xs:element name="isRequired" cardinality="2" type="xs:boolean" />
++        <xs:element name="dataTypeMetadata" cardinality="2"
++            type="appfn:AppFunctionDataTypeMetadataDocument" />
++        <xs:element name="description" cardinality="2" type="xs:string" />
++    </xs:documentType>
++
++    <!-- Definition for AppFunctionResponseMetadataDocument -->
++    <xs:documentType name="AppFunctionResponseMetadataDocument">
++        <xs:element name="isNullable" cardinality="2" type="xs:boolean" />
++        <xs:element name="valueType" cardinality="2"
++            type="appfn:AppFunctionDataTypeMetadataDocument" />
++        <xs:element name="description" cardinality="2" type="xs:string" />
++    </xs:documentType>
++
++    <!-- Definition for AppFunctionDeprecationMetadataDocument -->
++    <xs:documentType name="AppFunctionDeprecationMetadataDocument">
++        <xs:element name="message" cardinality="2" type="xs:string" />
++    </xs:documentType>
++
++    <!-- Definition for AppFunctionComponentMetadataDocument -->
++    <xs:documentType name="AppFunctionComponentMetadataDocument">
++        <xs:element name="dataTypes" cardinality="1"
++            type="appfn:AppFunctionNamedDataTypeMetadataDocument" />
++        <xs:element name="mobileApplicationQualifiedId" cardinality="2" joinableValueType="1"
++            type="xs:string" />
++        <xs:element name="packageName" cardinality="2" indexingType="1" tokenizerType="2"
++            type="xs:string" />
++    </xs:documentType>
++
++    <!-- Definition for AppFunctionStaticMetadata -->
++    <xs:documentType name="AppFunctionStaticMetadata">
++        <!-- Start of legacy properties. These should not be removed/renamed/modified to maintain
++        compatibility with legacy document schema defined in platform.-->
++        <xs:element name="functionId" cardinality="2" indexingType="1" tokenizerType="2"
++            type="xs:string" />
++        <xs:element name="packageName" cardinality="2" indexingType="1" tokenizerType="2"
++            type="xs:string" />
++        <xs:element name="schemaName" cardinality="2" indexingType="1" tokenizerType="2"
++            type="xs:string" />
++        <xs:element name="schemaVersion" cardinality="2" indexingType="1" type="xs:long" />
++        <xs:element name="schemaCategory" cardinality="2" indexingType="1" tokenizerType="2"
++            type="xs:string" />
++        <xs:element name="enabledByDefault" cardinality="2" type="xs:boolean" />
++        <xs:element name="restrictCallersWithExecuteAppFunctions" cardinality="2"
++            type="xs:boolean" />
++        <xs:element name="displayNameStringRes" cardinality="2" type="xs:long" />
++        <xs:element name="mobileApplicationQualifiedId" cardinality="2" joinableValueType="1"
++            type="xs:string" />
++        <!-- End of legacy properties.-->
++
++        <xs:element name="description" cardinality="2" type="xs:string" />
++        <xs:element name="parameters" cardinality="1"
++            type="appfn:AppFunctionParameterMetadataDocument" />
++        <xs:element name="response" cardinality="2"
++            type="appfn:AppFunctionResponseMetadataDocument" />
++        <xs:element name="deprecation" cardinality="2"
++            type="appfn:AppFunctionDeprecationMetadataDocument" />
++        <xs:element name="alamosStandard" cardinality="2" type="xs:long" />
++        <xs:element name="alamosClass" cardinality="2" type="xs:string" />
++        <xs:element name="alamosFor" cardinality="2" type="xs:string" />
++        <xs:element name="alamosShows" cardinality="2" type="xs:boolean" />
++    </xs:documentType>
++</xs:schema>
+diff --git a/assets/app_functions_v2.xml b/assets/app_functions_v2.xml
+new file mode 100644
+index 0000000..b93eaea
+--- /dev/null
++++ b/assets/app_functions_v2.xml
+@@ -0,0 +1,73 @@
++<?xml version="1.0" encoding="utf-8"?>
++<appfunctions>
++    <appfunction>
++        <id>placeCall</id>
++        <functionId>placeCall</functionId>
++        <enabledByDefault>true</enabledByDefault>
++        <alamosStandard>1</alamosStandard>
++        <alamosClass>irreversible</alamosClass>
++        <alamosShows>true</alamosShows>
++        <description>Starts a phone call with the Dialer app to a number or to the contact with a display name.</description>
++        <parameters>
++            <id>placeCall/parameters/number</id>
++            <name>number</name>
++            <isRequired>false</isRequired>
++            <description>The number to call. Give it or the name, and not both. Format: a phone number.</description>
++            <dataTypeMetadata>
++                <id>placeCall/parameters/number/type</id>
++                <type>8</type>
++                <isNullable>true</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <parameters>
++            <id>placeCall/parameters/name</id>
++            <name>name</name>
++            <isRequired>false</isRequired>
++            <description>The display name of the contact to call, without regard to case. Give it or the number, and not both. Format: text of 1 to 2000 characters.</description>
++            <dataTypeMetadata>
++                <id>placeCall/parameters/name/type</id>
++                <type>8</type>
++                <isNullable>true</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <response>
++            <id>placeCall/response</id>
++            <isNullable>false</isNullable>
++            <description>The call as JSON with number and, when known, name.</description>
++            <valueType>
++                <id>placeCall/response/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </valueType>
++        </response>
++    </appfunction>
++    <appfunction>
++        <id>listRecentCalls</id>
++        <functionId>listRecentCalls</functionId>
++        <enabledByDefault>true</enabledByDefault>
++        <alamosStandard>1</alamosStandard>
++        <alamosClass>read</alamosClass>
++        <description>Lists the recent calls of the Dialer app, newest first.</description>
++        <parameters>
++            <id>listRecentCalls/parameters/limit</id>
++            <name>limit</name>
++            <isRequired>false</isRequired>
++            <description>How many calls to list, from 1 to 20. The default is 10. Format: a whole number.</description>
++            <dataTypeMetadata>
++                <id>listRecentCalls/parameters/limit/type</id>
++                <type>8</type>
++                <isNullable>true</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <response>
++            <id>listRecentCalls/response</id>
++            <isNullable>false</isNullable>
++            <description>The calls as JSON with id, number, name, kind, at and seconds.</description>
++            <valueType>
++                <id>listRecentCalls/response/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </valueType>
++        </response>
++    </appfunction>
++</appfunctions>
+diff --git a/assets/alamos_functions.json b/assets/alamos_functions.json
+new file mode 100644
+index 0000000..1fd2b14
+--- /dev/null
++++ b/assets/alamos_functions.json
+@@ -0,0 +1,25 @@
++{
++  "standard": 1,
++  "functions": [
++    {
++      "id": "placeCall",
++      "class": "irreversible",
++      "shows": true,
++      "does": "Starts a phone call with the Dialer app to a number or to the contact with a display name.",
++      "params": [
++        {"name": "number", "format": "phone", "does": "The number to call. Give it or the name, and not both."},
++        {"name": "name", "format": "text", "does": "The display name of the contact to call, without regard to case. Give it or the number, and not both."}
++      ],
++      "returns": "The call as JSON with number and, when known, name."
++    },
++    {
++      "id": "listRecentCalls",
++      "class": "read",
++      "does": "Lists the recent calls of the Dialer app, newest first.",
++      "params": [
++        {"name": "limit", "format": "int", "does": "How many calls to list, from 1 to 20. The default is 10."}
++      ],
++      "returns": "The calls as JSON with id, number, name, kind, at and seconds."
++    }
++  ]
++}
+diff --git a/java/com/android/dialer/alamosfunctions/DialerFunctions.java b/java/com/android/dialer/alamosfunctions/DialerFunctions.java
+new file mode 100644
+index 0000000..c6bd313
+--- /dev/null
++++ b/java/com/android/dialer/alamosfunctions/DialerFunctions.java
+@@ -0,0 +1,87 @@
++package com.android.dialer.alamosfunctions;
++
++import android.content.Intent;
++
++import app.alamos.functions.Args;
++import app.alamos.functions.Failure;
++import app.alamos.functions.Reply;
++import app.alamos.functions.service.AlamosFunctionService;
++import app.alamos.functions.service.ContactNumbers;
++import app.alamos.functions.service.Registry;
++
++import com.android.dialer.callintent.CallInitiationType;
++import com.android.dialer.callintent.CallIntentBuilder;
++import com.android.dialer.telecom.TelecomUtil;
++import com.android.dialer.util.PermissionsUtil;
++
++public final class DialerFunctions extends AlamosFunctionService {
++
++  static final String FUNCTION_PLACE_CALL = "placeCall";
++  static final String FUNCTION_LIST_RECENT_CALLS = "listRecentCalls";
++
++  static final String PARAM_NUMBER = "number";
++  static final String PARAM_NAME = "name";
++  static final String PARAM_LIMIT = "limit";
++
++  static final String KEY_ID = "id";
++  static final String KEY_NUMBER = "number";
++  static final String KEY_NAME = "name";
++  static final String KEY_KIND = "kind";
++  static final String KEY_AT = "at";
++  static final String KEY_SECONDS = "seconds";
++
++  private static final String NEED_ONE_PARAMETER =
++      "Give one of the parameters number and name, and not both.";
++  private static final String LIMIT_OUT_OF_RANGE =
++      "The parameter limit is not a whole number from 1 to 20.";
++  private static final String NO_CALL_PERMISSION =
++      "The Dialer does not have the CALL_PHONE permission.";
++  private static final String NO_PHONE_ACCOUNT =
++      "The phone has no SIM or phone account that can place a call.";
++
++  private static final int MIN_LIMIT = 1;
++  private static final int MAX_LIMIT = 20;
++  private static final int DEFAULT_LIMIT = 10;
++
++  @Override
++  protected void register(Registry registry) {
++    registry.add(FUNCTION_PLACE_CALL, this::placeCall);
++    registry.add(FUNCTION_LIST_RECENT_CALLS, this::listRecentCalls);
++  }
++
++  private Reply placeCall(Args args) throws Failure {
++    boolean hasNumber = args.has(PARAM_NUMBER);
++    boolean hasName = args.has(PARAM_NAME);
++    if (hasNumber == hasName) {
++      throw Failure.invalid(NEED_ONE_PARAMETER);
++    }
++    if (hasNumber) {
++      return call(args.text(PARAM_NUMBER), null);
++    }
++    ContactNumbers.Match match = ContactNumbers.find(this, args.text(PARAM_NAME));
++    return call(match.number, match.name);
++  }
++
++  private Reply call(String number, String name) throws Failure {
++    if (!PermissionsUtil.hasPhonePermissions(this)) {
++      throw Failure.denied(NO_CALL_PERMISSION);
++    }
++    if (TelecomUtil.getCallCapablePhoneAccounts(this).isEmpty()) {
++      throw Failure.unavailable(NO_PHONE_ACCOUNT);
++    }
++    Intent intent =
++        new CallIntentBuilder(number, CallInitiationType.Type.EXTERNAL_INITIATION).build();
++    if (!TelecomUtil.placeCall(this, intent)) {
++      throw Failure.denied(NO_CALL_PERMISSION);
++    }
++    return Reply.of().put(KEY_NUMBER, number).put(KEY_NAME, name);
++  }
++
++  private Reply listRecentCalls(Args args) throws Failure {
++    int limit = args.whole(PARAM_LIMIT, DEFAULT_LIMIT);
++    if (limit < MIN_LIMIT || limit > MAX_LIMIT) {
++      throw Failure.invalid(LIMIT_OUT_OF_RANGE);
++    }
++    return Reply.items(RecentCalls.read(this, limit));
++  }
++}
+diff --git a/java/com/android/dialer/alamosfunctions/RecentCalls.java b/java/com/android/dialer/alamosfunctions/RecentCalls.java
+new file mode 100644
+index 0000000..b13c8c7
+--- /dev/null
++++ b/java/com/android/dialer/alamosfunctions/RecentCalls.java
+@@ -0,0 +1,105 @@
++package com.android.dialer.alamosfunctions;
++
++import android.content.Context;
++import android.database.Cursor;
++import android.provider.CallLog.Calls;
++
++import app.alamos.functions.Failure;
++import app.alamos.functions.Format;
++import app.alamos.functions.Reply;
++
++import com.android.dialer.telecom.TelecomUtil;
++import com.android.dialer.util.PermissionsUtil;
++
++import java.time.Instant;
++import java.time.ZoneId;
++import java.util.ArrayList;
++import java.util.List;
++
++final class RecentCalls {
++
++  private static final String NO_CALL_LOG_PERMISSION =
++      "The Dialer does not have the READ_CALL_LOG permission.";
++  private static final String KIND_INCOMING = "incoming";
++  private static final String KIND_OUTGOING = "outgoing";
++  private static final String KIND_MISSED = "missed";
++  private static final String KIND_REJECTED = "rejected";
++  private static final String KIND_BLOCKED = "blocked";
++  private static final String KIND_VOICEMAIL = "voicemail";
++  private static final String NO_NUMBER = "";
++
++  private static final String[] PROJECTION = {
++    Calls._ID,
++    Calls.NUMBER,
++    Calls.CACHED_NAME,
++    Calls.TYPE,
++    Calls.DATE,
++    Calls.DURATION,
++  };
++
++  private RecentCalls() {}
++
++  static List<Reply> read(Context context, int limit) throws Failure {
++    if (!PermissionsUtil.hasCallLogReadPermissions(context)) {
++      throw Failure.denied(NO_CALL_LOG_PERMISSION);
++    }
++    List<Reply> items = new ArrayList<>();
++    try (Cursor cursor =
++        context
++            .getContentResolver()
++            .query(
++                TelecomUtil.getCallLogUri(context),
++                PROJECTION,
++                null,
++                null,
++                Calls.DEFAULT_SORT_ORDER)) {
++      if (cursor == null) {
++        return items;
++      }
++      int id = cursor.getColumnIndexOrThrow(Calls._ID);
++      int number = cursor.getColumnIndexOrThrow(Calls.NUMBER);
++      int name = cursor.getColumnIndexOrThrow(Calls.CACHED_NAME);
++      int type = cursor.getColumnIndexOrThrow(Calls.TYPE);
++      int date = cursor.getColumnIndexOrThrow(Calls.DATE);
++      int duration = cursor.getColumnIndexOrThrow(Calls.DURATION);
++      while (items.size() < limit && cursor.moveToNext()) {
++        items.add(
++            Reply.of()
++                .put(DialerFunctions.KEY_ID, Long.toString(cursor.getLong(id)))
++                .put(DialerFunctions.KEY_NUMBER, emptyIfNull(cursor.getString(number)))
++                .put(DialerFunctions.KEY_NAME, cursor.getString(name))
++                .put(DialerFunctions.KEY_KIND, kind(cursor.getInt(type)))
++                .put(DialerFunctions.KEY_AT, at(cursor.getLong(date)))
++                .put(DialerFunctions.KEY_SECONDS, cursor.getLong(duration)));
++      }
++    }
++    return items;
++  }
++
++  private static String emptyIfNull(String value) {
++    return value == null ? NO_NUMBER : value;
++  }
++
++  private static String at(long millis) {
++    return Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(Format.DATE_TIME);
++  }
++
++  private static String kind(int type) {
++    switch (type) {
++      case Calls.INCOMING_TYPE:
++        return KIND_INCOMING;
++      case Calls.OUTGOING_TYPE:
++        return KIND_OUTGOING;
++      case Calls.MISSED_TYPE:
++        return KIND_MISSED;
++      case Calls.VOICEMAIL_TYPE:
++        return KIND_VOICEMAIL;
++      case Calls.REJECTED_TYPE:
++        return KIND_REJECTED;
++      case Calls.BLOCKED_TYPE:
++        return KIND_BLOCKED;
++      default:
++        return KIND_INCOMING;
++    }
++  }
++}

@@ -1,0 +1,15 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+android_library {
+    name: "alamos_bar_host",
+    srcs: ["src/**/*.kt"],
+    manifest: "AndroidManifest.xml",
+    platform_apis: true,
+    static_libs: [
+        "alamos_bar_link",
+        "alamos_system_bar",
+        "alamos_ui_platform",
+    ],
+}

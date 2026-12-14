@@ -1,0 +1,12 @@
+{
+  "requestId": "c3d7a9e1-2b4f-4c8d-9e6a-1f0b3d5c7a92",
+  "task": "Read the visible Settings categories.",
+  "purpose": "Read the categories visible on the main Settings screen.",
+  "screen": "<screen untrusted=\"true\" app=\"com.android.settings\">\n1 txt \"Settings\"\n2 item \"Network & internet\" [tap]\n3 item \"Connected devices\" [tap]\n4 item \"Apps\" [tap]\n5 edit \"Search settings\" [tap]\nmore 9\n</screen>",
+  "observation": "The visible list includes Network & internet, Connected devices and Apps.",
+  "actions": [
+    "perform_visible_read",
+    "scroll_forward"
+  ],
+  "supervise": true
+}

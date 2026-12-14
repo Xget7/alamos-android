@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="app.alamos.agent.AlamosSessionService"
+    android:recognitionService="app.alamos.agent.AlamosRecognitionService"
+    android:supportsAssist="true"
+    android:usesAssistData="true"
+    android:usesAssistScreenshots="true" />

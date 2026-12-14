@@ -1,0 +1,22 @@
+plugins { id 'com.android.application' version '8.9.1' }
+
+android {
+    namespace 'app.alamos.ocr'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'app.alamos.ocr'
+        minSdk 31
+        targetSdk 35
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    implementation 'io.grpc:grpc-binder:1.69.1'
+    implementation 'io.grpc:grpc-stub:1.69.1'
+    implementation 'io.grpc:grpc-protobuf-lite:1.69.1'
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
+}

@@ -1,0 +1,14 @@
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/LightBarTransitionsController.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/LightBarTransitionsController.java
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/LightBarTransitionsController.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/LightBarTransitionsController.java
+@@ -326,9 +326,7 @@
+      * Return whether to use the tint calculated in this class for nav icons.
+      */
+     public boolean supportsIconTintForNavMode(int navigationMode) {
+-        // In gesture mode, we already do region sampling to update tint based on content beneath.
+-        return !QuickStepContract.isGesturalMode(navigationMode)
+-                || mNavigationButtonsForcedVisible;
++        return true;
+     }
+ 
+     @Override

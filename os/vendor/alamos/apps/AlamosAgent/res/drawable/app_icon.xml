@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/blue" />
+    <foreground>
+        <inset
+            android:drawable="@drawable/alamos_mark"
+            android:inset="34.52%" />
+    </foreground>
+    <monochrome>
+        <inset
+            android:drawable="@drawable/alamos_mark"
+            android:inset="34.52%" />
+    </monochrome>
+</adaptive-icon>

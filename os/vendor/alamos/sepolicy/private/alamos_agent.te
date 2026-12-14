@@ -1,0 +1,14 @@
+type alamos_agent, domain, coredomain;
+
+app_domain(alamos_agent)
+net_domain(alamos_agent)
+
+allow alamos_agent app_api_service:service_manager find;
+allow alamos_agent system_api_service:service_manager find;
+allow alamos_agent audioserver_service:service_manager find;
+allow alamos_agent mediametrics_service:service_manager find;
+allow alamos_agent radio_service:service_manager find;
+
+userdebug_or_eng(`
+  permissive alamos_agent;
+')

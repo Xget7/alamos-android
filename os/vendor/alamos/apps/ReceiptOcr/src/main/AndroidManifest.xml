@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <application android:label="@string/app_name" android:allowBackup="false">
+        <provider android:name="com.google.mlkit.common.internal.MlKitInitProvider"
+            android:authorities="${applicationId}.mlkitinitprovider" android:process=":recognition"/>
+        <service android:name=".OcrService" android:process=":recognition" android:exported="false"/>
+        <provider android:name=".OcrBridge" android:authorities="app.alamos.ocr.frames"
+            android:permission="app.alamos.agent.permission.READ_RECEIPT" android:exported="true"
+            android:process=":bridge" />
+    </application>
+</manifest>

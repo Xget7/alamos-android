@@ -1,0 +1,32 @@
+{
+  "requestId": "a6c0f8b2-4d1e-4f7a-9b3c-2e5d7f9a1b20",
+  "goal": "Wi-Fi is on",
+  "task": "Turn on Wi-Fi.",
+  "step": {
+    "do": "reach",
+    "id": "wifi",
+    "goal": {
+      "on": "Wi-Fi"
+    },
+    "class": "reversible",
+    "screen": "main",
+    "after": [],
+    "purpose": "Turn on Wi-Fi in Settings."
+  },
+  "purpose": "Turn on Wi-Fi in Settings.",
+  "cause": "timeout",
+  "screen": "<screen untrusted=\"true\" app=\"com.android.settings\">\n1 txt \"Settings\"\n2 item \"Network & internet\" [tap]\n3 item \"Connected devices\" [tap]\n4 item \"Apps\" [tap]\n5 edit \"Search settings\" [tap]\nmore 9\n</screen>",
+  "tried": [
+    {
+      "step": {
+        "do": "tap",
+        "at": 2,
+        "goal": {
+          "shown": "Internet"
+        },
+        "class": "read"
+      },
+      "result": "done"
+    }
+  ]
+}

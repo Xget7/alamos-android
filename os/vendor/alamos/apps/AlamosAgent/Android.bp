@@ -1,0 +1,78 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+android_library_import {
+    name: "alamos_recognizer",
+    aars: ["prebuilts/recognizer.aar"],
+    sdk_version: "current",
+    extract_jni: true,
+}
+
+android_library_import {
+    name: "alamos_moonshine",
+    aars: ["prebuilts/moonshine.aar"],
+    sdk_version: "current",
+    extract_jni: true,
+}
+
+android_app {
+    name: "AlamosAgent",
+    srcs: ["src/**/*.kt"],
+    resource_dirs: ["res"],
+    manifest: "AndroidManifest.xml",
+    platform_apis: true,
+    libs: ["com.android.extensions.computercontrol"],
+    privileged: true,
+    system_ext_specific: true,
+    static_libs: [
+        "alamos_screen",
+        "alamos_bar_link",
+        "alamos_recognizer",
+        "alamos_moonshine",
+        "alamos_system_bar",
+        "alamos_ui_platform",
+    ],
+    optimize: {
+        proguard_flags_files: ["proguard.flags"],
+    },
+    aaptflags: ["-0 .onnx"],
+    compile_multilib: "64",
+    use_embedded_native_libs: true,
+    jni_libs: ["libalamos_wake_jni"],
+    optional_uses_libs: ["com.android.extensions.computercontrol"],
+    required: [
+        "privapp-permissions-app.alamos.agent.xml",
+        "default-permissions-app.alamos.agent.xml",
+    ],
+}
+
+prebuilt_etc {
+    name: "privapp-permissions-app.alamos.agent.xml",
+    src: "privapp-permissions-app.alamos.agent.xml",
+    sub_dir: "permissions",
+    system_ext_specific: true,
+}
+
+prebuilt_etc {
+    name: "default-permissions-app.alamos.agent.xml",
+    src: "default-permissions-app.alamos.agent.xml",
+    sub_dir: "default-permissions",
+    system_ext_specific: true,
+}
+
+filegroup {
+    name: "alamos_wake_engine_srcs",
+    srcs: [
+        "src/app/alamos/agent/domain/audio/*.kt",
+        "src/app/alamos/agent/domain/wake/*.kt",
+        "src/app/alamos/agent/platform/wake/WakeEngine.kt",
+        "src/app/alamos/agent/platform/wake/WakeModel.kt",
+    ],
+}
+
+filegroup {
+    name: "alamos_wake_model",
+    srcs: ["assets/wake/*"],
+    path: "assets",
+}

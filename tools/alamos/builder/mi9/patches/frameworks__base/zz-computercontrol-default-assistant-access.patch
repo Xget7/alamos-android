@@ -1,0 +1,64 @@
+--- a/services/companion/java/com/android/server/companion/virtual/computercontrol/ComputerControlAllowlistController.java
++++ b/services/companion/java/com/android/server/companion/virtual/computercontrol/ComputerControlAllowlistController.java
+@@ -205,7 +205,18 @@
+                     onPackageChanged(intent);
+                 }
+             }, intentFilter);
++        }
++    }
++
++    boolean hasDefaultComputerControlAccess(@NonNull String packageName,
++            @NonNull PackageManager packageManager) {
++        if (!mContext.getString(R.string.config_defaultAssistant).equals(packageName)
++                || !isSuperAgent(packageName, getSigningDetails(packageName, packageManager))) {
++            return false;
+         }
++        final ApplicationInfo appInfo = getApplicationInfo(packageName, packageManager);
++        return appInfo != null && appInfo.isSystemApp() && appInfo.isPrivilegedApp()
++                && hasComputerControlAccessPermission(appInfo.uid);
+     }
+ 
+     boolean isPackageAllowedToCreateSession(@Nullable String packageName,
+--- a/services/companion/java/com/android/server/companion/virtual/computercontrol/ComputerControlSessionProcessor.java
++++ b/services/companion/java/com/android/server/companion/virtual/computercontrol/ComputerControlSessionProcessor.java
+@@ -178,9 +178,7 @@
+         validateRequest(request);
+         startHandlerThreadIfNeeded();
+ 
+-        final int opResult = mAppOpsManager.noteOpNoThrow(
+-                AppOpsManager.OP_COMPUTER_CONTROL, request.attributionSource(),
+-                "create session");
++        final int opResult = noteComputerControlAccess(request);
+         final List<String> targetPackagesForConsentRequest = new ArrayList<>();
+         if (opResult == AppOpsManager.MODE_IGNORED || opResult == AppOpsManager.MODE_ERRORED) {
+             Slog.w(TAG, "No permission to request computer control session: " + request.name());
+@@ -234,6 +232,29 @@
+         }
+     }
+ 
++    private int noteComputerControlAccess(@NonNull ComputerControlSessionRequest request) {
++        final int op = AppOpsManager.OP_COMPUTER_CONTROL;
++        final int mode = mAppOpsManager.noteOpNoThrow(op, request.attributionSource(),
++                "create session");
++        if (mode != AppOpsManager.MODE_DEFAULT
++                || request.params().getCompanionDeviceId() != null
++                || !mAllowlistController.hasDefaultComputerControlAccess(
++                        request.ownerPackageName(), request.ownerPackageManager())) {
++            return mode;
++        }
++
++        // Provision the built-in assistant once so Settings can show and revoke the grant.
++        return Binder.withCleanCallingIdentity(() -> {
++            final int uid = request.ownerUid();
++            final String packageName = request.ownerPackageName();
++            if (mAppOpsManager.checkOpNoThrow(AppOpsManager.OPSTR_COMPUTER_CONTROL,
++                    uid, packageName) == AppOpsManager.MODE_DEFAULT) {
++                mAppOpsManager.setMode(op, uid, packageName, AppOpsManager.MODE_ALLOWED);
++            }
++            return mAppOpsManager.noteOpNoThrow(op, request.attributionSource(), "create session");
++        });
++    }
++
+     private void validateRequest(@NonNull ComputerControlSessionRequest request) {
+         // TODO: b/445856399 - Support managed profiles.
+         Binder.withCleanCallingIdentity(() -> {

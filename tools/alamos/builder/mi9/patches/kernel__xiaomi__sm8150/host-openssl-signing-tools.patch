@@ -1,0 +1,15 @@
+diff --git a/scripts/Makefile b/scripts/Makefile
+--- a/scripts/Makefile
++++ b/scripts/Makefile
+@@ -25,6 +25,11 @@
+ 
+ HOSTCFLAGS_sortextable.o = -I$(srctree)/tools/include
+ HOSTCFLAGS_asn1_compiler.o = -I$(srctree)/include
++# These host tools need OpenSSL CMS for SHA-512 module signatures.
++# Use the host headers and library together, outside the Android host sysroot.
++$(obj)/sign-file $(obj)/extract-cert: private override HOSTCFLAGS := -O2
++$(obj)/sign-file $(obj)/extract-cert: private override HOSTLDFLAGS := -fuse-ld=lld
++
+ HOSTCFLAGS_sign-file.o = $(CRYPTO_CFLAGS)
+ HOSTLOADLIBES_sign-file = $(CRYPTO_LIBS)
+ HOSTCFLAGS_extract-cert.o = $(CRYPTO_CFLAGS)

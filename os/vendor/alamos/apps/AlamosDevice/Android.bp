@@ -1,0 +1,33 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+android_app {
+    name: "AlamosDevice",
+    srcs: ["src/**/*.java"],
+    resource_dirs: ["res"],
+    manifest: "AndroidManifest.xml",
+    platform_apis: true,
+    certificate: "platform",
+    privileged: true,
+    system_ext_specific: true,
+    static_libs: ["alamos_app_functions"],
+    required: [
+        "privapp-permissions-app.alamos.device.xml",
+        "default-permissions-app.alamos.device.xml",
+    ],
+}
+
+prebuilt_etc {
+    name: "privapp-permissions-app.alamos.device.xml",
+    src: "privapp-permissions-app.alamos.device.xml",
+    sub_dir: "permissions",
+    system_ext_specific: true,
+}
+
+prebuilt_etc {
+    name: "default-permissions-app.alamos.device.xml",
+    src: "default-permissions-app.alamos.device.xml",
+    sub_dir: "default-permissions",
+    system_ext_specific: true,
+}

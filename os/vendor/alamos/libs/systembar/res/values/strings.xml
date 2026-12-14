@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bar_talk">Talk to Alamos</string>
+    <string name="bar_type">Type to Alamos</string>
+    <string name="bar_stop">Stop and send</string>
+    <string name="bar_discard">Discard</string>
+    <string name="bar_pause">Pause</string>
+    <string name="bar_resume">Resume</string>
+    <string name="bar_recording">Recording</string>
+    <string name="bar_processing">Processing</string>
+    <string name="bar_nothing_heard">Nothing heard</string>
+    <string name="bar_task_open">Open the task</string>
+    <string name="bar_task_step">%1$d / %2$d</string>
+    <string name="bar_task_step_spoken">Step %1$d of %2$d</string>
+    <string name="bar_task_done">Finished</string>
+</resources>

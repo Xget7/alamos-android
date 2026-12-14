@@ -1,0 +1,11 @@
+diff --git a/lineage_cepheus.mk b/lineage_cepheus.mk
+index 0b00caa..decbb88 100644
+--- a/lineage_cepheus.mk
++++ b/lineage_cepheus.mk
+@@ -26,3 +26,6 @@ PRODUCT_BUILD_PROP_OVERRIDES += \
+     BuildFingerprint=Xiaomi/cepheus/cepheus:11/RKQ1.200826.002/V12.5.1.0.RFAMIXM:user/release-keys
+ 
+ include vendor/alamos/products/alamos.mk
++
++PRODUCT_SYSTEM_PROPERTIES += \
++    persist.sys.alamos.system_bar=false

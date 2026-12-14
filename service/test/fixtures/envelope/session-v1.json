@@ -1,0 +1,15 @@
+{
+  "description": "Public test material only. Use the sender, ephemeral and recipient keys from rfc9180-auth.json.",
+  "binding": {
+    "device": "dev_000000000001",
+    "path": "/check",
+    "sequence": 42
+  },
+  "tokenHex": "0000000000000000000000000000000000000000000000000000000000000000",
+  "body": "{\"requestId\":\"example\"}",
+  "requestHex": "1c573edb9cbda2cf984342784be8e55951831e8424cce9a4306a75e2274e1e07391eaba87513ff870f5bf6d759c4b4d56f02272c1058510e1bab3905c089c7cb0df964b32fbb30",
+  "status": 200,
+  "responseNonce": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+  "responseHex": "5483fb95ee8e88e4d6cb77b5bfdbd7cae55d573c6e5c819b7bc8173eb982b43d93a5ee090ffae2f19d4954958832f0256830f2e82463182708db974d",
+  "answer": "{\"requestId\":\"example\",\"status\":\"unchecked\"}"
+}

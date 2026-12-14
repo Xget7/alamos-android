@@ -1,0 +1,864 @@
+diff --git a/app/Android.bp b/app/Android.bp
+index 1775807..0b72ae6 100644
+--- a/app/Android.bp
++++ b/app/Android.bp
+@@ -42,7 +42,7 @@ android_app {
+         "Etar-Calendar_org.dmfs_lib-recur",
+         "kotlin-stdlib",
+         "kotlinx-coroutines-android",
+-    ],
++    ] + ["alamos_app_functions"],
+ 
+     optimize: {
+         proguard_flags_files: ["proguard-rules.pro"],
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 55386dc..3702cb7 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -320,6 +320,21 @@
+ 
+         <service android:name="com.android.calendar.AsyncQueryServiceHelper" />
+ 
++        <service
++            android:name="com.android.calendar.alamosfunctions.CalendarFunctions"
++            android:exported="true"
++            android:permission="android.permission.BIND_APP_FUNCTION_SERVICE">
++            <property
++                android:name="android.app.appfunctions.v2"
++                android:value="app_functions_v2.xml" />
++            <property
++                android:name="android.app.appfunctions.schema"
++                android:value="app_functions_schema.xsd" />
++            <intent-filter>
++                <action android:name="android.app.appfunctions.AppFunctionService" />
++            </intent-filter>
++        </service>
++
+     </application>
+ </manifest>
+ 
+diff --git a/app/src/main/assets/app_functions_schema.xsd b/app/src/main/assets/app_functions_schema.xsd
+new file mode 100644
+index 0000000..1f52ef8
+--- /dev/null
++++ b/app/src/main/assets/app_functions_schema.xsd
+@@ -0,0 +1,124 @@
++<?xml version="1.0" encoding="UTF-8"?><!--
++  Copyright 2025 The Android Open Source Project
++
++  Licensed under the Apache License, Version 2.0 (the "License");
++  you may not use this file except in compliance with the License.
++  You may obtain a copy of the License at
++
++       http://www.apache.org/licenses/LICENSE-2.0
++
++  Unless required by applicable law or agreed to in writing, software
++  distributed under the License is distributed on an "AS IS" BASIS,
++  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++  See the License for the specific language governing permissions and
++  limitations under the License.
++  -->
++
++<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
++
++    <!--
++    This file lists down the current schema for representing metadata for an AppFunction
++    as understood by the AppSearch indexer.
++
++    Rules to modify this file:
++
++    1. Legacy properties of AppFunctionStaticMetadata should not be removed/renamed/modified.
++
++    2. Self referencing document schemas like AppFunctionDataTypeMetadata can not be indexed or
++       tokenized.
++
++    3. Refer to AppSearchSchema class for deciding the right value of attributes like
++       cardinality, indexingType, tokenizerType, etc. These can differ based on the type of
++       property.
++    -->
++
++    <!-- Definition for AppFunctionDataTypeMetadataDocument -->
++    <xs:documentType name="AppFunctionNamedDataTypeMetadataDocument">
++        <xs:element name="name" cardinality="2" type="xs:string" />
++        <xs:element name="dataTypeMetadata" cardinality="2"
++            type="appfn:AppFunctionDataTypeMetadataDocument" />
++    </xs:documentType>
++
++    <!-- Definition for AppFunctionDataTypeMetadataDocument -->
++    <xs:documentType name="AppFunctionDataTypeMetadataDocument">
++        <xs:element name="type" cardinality="3" type="xs:long" />
++        <xs:element name="itemType" cardinality="2"
++            type="appfn:AppFunctionDataTypeMetadataDocument" />
++        <xs:element name="properties" cardinality="1"
++            type="appfn:AppFunctionNamedDataTypeMetadataDocument" />
++        <xs:element name="allOf" cardinality="1" type="appfn:AppFunctionDataTypeMetadataDocument" />
++        <xs:element name="oneOf" cardinality="1" type="appfn:AppFunctionDataTypeMetadataDocument" />
++        <xs:element name="required" cardinality="1" type="xs:string" />
++        <xs:element name="dataTypeReference" cardinality="2" type="xs:string" />
++        <xs:element name="isNullable" cardinality="2" type="xs:boolean" />
++        <xs:element name="objectQualifiedName" cardinality="2" type="xs:string" />
++        <xs:element name="description" cardinality="2" type="xs:string" />
++        <xs:element name="enumValues" cardinality="1" type="xs:string" />
++    </xs:documentType>
++
++    <!-- Definition for AppFunctionParameterMetadataDocument -->
++    <xs:documentType name="AppFunctionParameterMetadataDocument">
++        <xs:element name="name" cardinality="2" type="xs:string" />
++        <xs:element name="isRequired" cardinality="2" type="xs:boolean" />
++        <xs:element name="dataTypeMetadata" cardinality="2"
++            type="appfn:AppFunctionDataTypeMetadataDocument" />
++        <xs:element name="description" cardinality="2" type="xs:string" />
++    </xs:documentType>
++
++    <!-- Definition for AppFunctionResponseMetadataDocument -->
++    <xs:documentType name="AppFunctionResponseMetadataDocument">
++        <xs:element name="isNullable" cardinality="2" type="xs:boolean" />
++        <xs:element name="valueType" cardinality="2"
++            type="appfn:AppFunctionDataTypeMetadataDocument" />
++        <xs:element name="description" cardinality="2" type="xs:string" />
++    </xs:documentType>
++
++    <!-- Definition for AppFunctionDeprecationMetadataDocument -->
++    <xs:documentType name="AppFunctionDeprecationMetadataDocument">
++        <xs:element name="message" cardinality="2" type="xs:string" />
++    </xs:documentType>
++
++    <!-- Definition for AppFunctionComponentMetadataDocument -->
++    <xs:documentType name="AppFunctionComponentMetadataDocument">
++        <xs:element name="dataTypes" cardinality="1"
++            type="appfn:AppFunctionNamedDataTypeMetadataDocument" />
++        <xs:element name="mobileApplicationQualifiedId" cardinality="2" joinableValueType="1"
++            type="xs:string" />
++        <xs:element name="packageName" cardinality="2" indexingType="1" tokenizerType="2"
++            type="xs:string" />
++    </xs:documentType>
++
++    <!-- Definition for AppFunctionStaticMetadata -->
++    <xs:documentType name="AppFunctionStaticMetadata">
++        <!-- Start of legacy properties. These should not be removed/renamed/modified to maintain
++        compatibility with legacy document schema defined in platform.-->
++        <xs:element name="functionId" cardinality="2" indexingType="1" tokenizerType="2"
++            type="xs:string" />
++        <xs:element name="packageName" cardinality="2" indexingType="1" tokenizerType="2"
++            type="xs:string" />
++        <xs:element name="schemaName" cardinality="2" indexingType="1" tokenizerType="2"
++            type="xs:string" />
++        <xs:element name="schemaVersion" cardinality="2" indexingType="1" type="xs:long" />
++        <xs:element name="schemaCategory" cardinality="2" indexingType="1" tokenizerType="2"
++            type="xs:string" />
++        <xs:element name="enabledByDefault" cardinality="2" type="xs:boolean" />
++        <xs:element name="restrictCallersWithExecuteAppFunctions" cardinality="2"
++            type="xs:boolean" />
++        <xs:element name="displayNameStringRes" cardinality="2" type="xs:long" />
++        <xs:element name="mobileApplicationQualifiedId" cardinality="2" joinableValueType="1"
++            type="xs:string" />
++        <!-- End of legacy properties.-->
++
++        <xs:element name="description" cardinality="2" type="xs:string" />
++        <xs:element name="parameters" cardinality="1"
++            type="appfn:AppFunctionParameterMetadataDocument" />
++        <xs:element name="response" cardinality="2"
++            type="appfn:AppFunctionResponseMetadataDocument" />
++        <xs:element name="deprecation" cardinality="2"
++            type="appfn:AppFunctionDeprecationMetadataDocument" />
++        <xs:element name="alamosStandard" cardinality="2" type="xs:long" />
++        <xs:element name="alamosClass" cardinality="2" type="xs:string" />
++        <xs:element name="alamosFor" cardinality="2" type="xs:string" />
++        <xs:element name="alamosShows" cardinality="2" type="xs:boolean" />
++    </xs:documentType>
++</xs:schema>
+diff --git a/app/src/main/assets/app_functions_v2.xml b/app/src/main/assets/app_functions_v2.xml
+new file mode 100644
+index 0000000..516b2f1
+--- /dev/null
++++ b/app/src/main/assets/app_functions_v2.xml
+@@ -0,0 +1,156 @@
++<?xml version="1.0" encoding="utf-8"?>
++<appfunctions>
++    <appfunction>
++        <id>listEvents</id>
++        <functionId>listEvents</functionId>
++        <enabledByDefault>true</enabledByDefault>
++        <alamosStandard>1</alamosStandard>
++        <alamosClass>read</alamosClass>
++        <description>Lists the events of the Etar calendar app that overlap the given days, in time order.</description>
++        <parameters>
++            <id>listEvents/parameters/from</id>
++            <name>from</name>
++            <isRequired>true</isRequired>
++            <description>The first day to list. Format: YYYY-MM-DD.</description>
++            <dataTypeMetadata>
++                <id>listEvents/parameters/from/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <parameters>
++            <id>listEvents/parameters/to</id>
++            <name>to</name>
++            <isRequired>false</isRequired>
++            <description>The last day to list, at most 31 days after from. The default is the day of from. Format: YYYY-MM-DD.</description>
++            <dataTypeMetadata>
++                <id>listEvents/parameters/to/type</id>
++                <type>8</type>
++                <isNullable>true</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <response>
++            <id>listEvents/response</id>
++            <isNullable>false</isNullable>
++            <description>The events as JSON with id, title, start, end, location, calendar and, for an all-day event, allDay.</description>
++            <valueType>
++                <id>listEvents/response/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </valueType>
++        </response>
++    </appfunction>
++    <appfunction>
++        <id>addEvent</id>
++        <functionId>addEvent</functionId>
++        <enabledByDefault>true</enabledByDefault>
++        <alamosStandard>1</alamosStandard>
++        <alamosClass>reversible</alamosClass>
++        <description>Adds an event to the default calendar of the Etar calendar app.</description>
++        <parameters>
++            <id>addEvent/parameters/title</id>
++            <name>title</name>
++            <isRequired>true</isRequired>
++            <description>The title of the event. Format: text of 1 to 2000 characters.</description>
++            <dataTypeMetadata>
++                <id>addEvent/parameters/title/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <parameters>
++            <id>addEvent/parameters/start</id>
++            <name>start</name>
++            <isRequired>true</isRequired>
++            <description>The start of the event. Format: YYYY-MM-DDTHH:MM in the time zone of the phone.</description>
++            <dataTypeMetadata>
++                <id>addEvent/parameters/start/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <parameters>
++            <id>addEvent/parameters/end</id>
++            <name>end</name>
++            <isRequired>false</isRequired>
++            <description>The end of the event and a time after start. The default is one hour after start. Format: YYYY-MM-DDTHH:MM in the time zone of the phone.</description>
++            <dataTypeMetadata>
++                <id>addEvent/parameters/end/type</id>
++                <type>8</type>
++                <isNullable>true</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <parameters>
++            <id>addEvent/parameters/location</id>
++            <name>location</name>
++            <isRequired>false</isRequired>
++            <description>The place of the event. Format: text of 1 to 2000 characters.</description>
++            <dataTypeMetadata>
++                <id>addEvent/parameters/location/type</id>
++                <type>8</type>
++                <isNullable>true</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <parameters>
++            <id>addEvent/parameters/description</id>
++            <name>description</name>
++            <isRequired>false</isRequired>
++            <description>The note of the event. Format: text of 1 to 2000 characters.</description>
++            <dataTypeMetadata>
++                <id>addEvent/parameters/description/type</id>
++                <type>8</type>
++                <isNullable>true</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <parameters>
++            <id>addEvent/parameters/allDay</id>
++            <name>allDay</name>
++            <isRequired>false</isRequired>
++            <description>True makes the event cover the whole days from start to end. The default is false. Format: true or false.</description>
++            <dataTypeMetadata>
++                <id>addEvent/parameters/allDay/type</id>
++                <type>8</type>
++                <isNullable>true</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <response>
++            <id>addEvent/response</id>
++            <isNullable>false</isNullable>
++            <description>The event as JSON with id, title, start, end and calendar.</description>
++            <valueType>
++                <id>addEvent/response/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </valueType>
++        </response>
++    </appfunction>
++    <appfunction>
++        <id>deleteEvent</id>
++        <functionId>deleteEvent</functionId>
++        <enabledByDefault>true</enabledByDefault>
++        <alamosStandard>1</alamosStandard>
++        <alamosClass>irreversible</alamosClass>
++        <description>Deletes an event and all its occurrences from the Etar calendar app.</description>
++        <parameters>
++            <id>deleteEvent/parameters/id</id>
++            <name>id</name>
++            <isRequired>true</isRequired>
++            <description>The id of the event to delete. Format: an id that a function of this app returned.</description>
++            <dataTypeMetadata>
++                <id>deleteEvent/parameters/id/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <response>
++            <id>deleteEvent/response</id>
++            <isNullable>false</isNullable>
++            <description>The deleted event as JSON with id and title.</description>
++            <valueType>
++                <id>deleteEvent/response/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </valueType>
++        </response>
++    </appfunction>
++</appfunctions>
+diff --git a/app/src/main/assets/alamos_functions.json b/app/src/main/assets/alamos_functions.json
+new file mode 100644
+index 0000000..156b2dc
+--- /dev/null
++++ b/app/src/main/assets/alamos_functions.json
+@@ -0,0 +1,38 @@
++{
++  "standard": 1,
++  "functions": [
++    {
++      "id": "listEvents",
++      "class": "read",
++      "does": "Lists the events of the Etar calendar app that overlap the given days, in time order.",
++      "params": [
++        {"name": "from", "format": "date", "required": true, "does": "The first day to list."},
++        {"name": "to", "format": "date", "does": "The last day to list, at most 31 days after from. The default is the day of from."}
++      ],
++      "returns": "The events as JSON with id, title, start, end, location, calendar and, for an all-day event, allDay."
++    },
++    {
++      "id": "addEvent",
++      "class": "reversible",
++      "does": "Adds an event to the default calendar of the Etar calendar app.",
++      "params": [
++        {"name": "title", "format": "text", "required": true, "does": "The title of the event."},
++        {"name": "start", "format": "datetime", "required": true, "does": "The start of the event."},
++        {"name": "end", "format": "datetime", "does": "The end of the event and a time after start. The default is one hour after start."},
++        {"name": "location", "format": "text", "does": "The place of the event."},
++        {"name": "description", "format": "text", "does": "The note of the event."},
++        {"name": "allDay", "format": "bool", "does": "True makes the event cover the whole days from start to end. The default is false."}
++      ],
++      "returns": "The event as JSON with id, title, start, end and calendar."
++    },
++    {
++      "id": "deleteEvent",
++      "class": "irreversible",
++      "does": "Deletes an event and all its occurrences from the Etar calendar app.",
++      "params": [
++        {"name": "id", "format": "id", "required": true, "does": "The id of the event to delete."}
++      ],
++      "returns": "The deleted event as JSON with id and title."
++    }
++  ]
++}
+diff --git a/app/src/main/java/com/android/calendar/alamosfunctions/CalendarFunctions.java b/app/src/main/java/com/android/calendar/alamosfunctions/CalendarFunctions.java
+new file mode 100644
+index 0000000..1892ea4
+--- /dev/null
++++ b/app/src/main/java/com/android/calendar/alamosfunctions/CalendarFunctions.java
+@@ -0,0 +1,14 @@
++package com.android.calendar.alamosfunctions;
++
++import app.alamos.functions.service.AlamosFunctionService;
++import app.alamos.functions.service.Registry;
++
++public final class CalendarFunctions extends AlamosFunctionService {
++    @Override
++    protected void register(Registry registry) {
++        registry.add(EventStore.FUNCTION_LIST_EVENTS, args -> EventStore.list(this, args));
++        registry.add(EventStore.FUNCTION_ADD_EVENT, args -> EventStore.add(this, args));
++        registry.add(EventStore.FUNCTION_DELETE_EVENT,
++                args -> EventStore.delete(this, args.text(EventStore.PARAM_ID)));
++    }
++}
+diff --git a/app/src/main/java/com/android/calendar/alamosfunctions/EventStore.java b/app/src/main/java/com/android/calendar/alamosfunctions/EventStore.java
+new file mode 100644
+index 0000000..6ccc050
+--- /dev/null
++++ b/app/src/main/java/com/android/calendar/alamosfunctions/EventStore.java
+@@ -0,0 +1,463 @@
++package com.android.calendar.alamosfunctions;
++
++import android.Manifest;
++import android.app.Application;
++import android.content.ContentProviderOperation;
++import android.content.ContentProviderResult;
++import android.content.ContentResolver;
++import android.content.ContentUris;
++import android.content.ContentValues;
++import android.content.Context;
++import android.content.OperationApplicationException;
++import android.content.pm.PackageManager;
++import android.database.Cursor;
++import android.net.Uri;
++import android.os.RemoteException;
++import android.provider.CalendarContract;
++import android.provider.CalendarContract.Calendars;
++import android.provider.CalendarContract.Events;
++import android.provider.CalendarContract.Instances;
++import android.provider.CalendarContract.Reminders;
++
++import app.alamos.functions.Args;
++import app.alamos.functions.Failure;
++import app.alamos.functions.Format;
++import app.alamos.functions.Reply;
++
++import com.android.calendar.CalendarEventModel;
++import com.android.calendar.Utils;
++import com.android.calendar.datasource.CalendarDataSource;
++import com.android.calendar.settings.GeneralPreferences;
++
++import java.time.Instant;
++import java.time.LocalDate;
++import java.time.LocalDateTime;
++import java.time.ZoneId;
++import java.time.ZoneOffset;
++import java.time.temporal.ChronoUnit;
++import java.util.ArrayList;
++import java.util.List;
++
++import ws.xsoh.etar.R;
++
++final class EventStore {
++    static final String FUNCTION_LIST_EVENTS = "listEvents";
++    static final String FUNCTION_ADD_EVENT = "addEvent";
++    static final String FUNCTION_DELETE_EVENT = "deleteEvent";
++
++    static final String PARAM_FROM = "from";
++    static final String PARAM_TO = "to";
++    static final String PARAM_TITLE = "title";
++    static final String PARAM_START = "start";
++    static final String PARAM_END = "end";
++    static final String PARAM_LOCATION = "location";
++    static final String PARAM_DESCRIPTION = "description";
++    static final String PARAM_ALL_DAY = "allDay";
++    static final String PARAM_ID = "id";
++
++    private static final String KEY_ID = "id";
++    private static final String KEY_TITLE = "title";
++    private static final String KEY_START = "start";
++    private static final String KEY_END = "end";
++    private static final String KEY_ALL_DAY = "allDay";
++    private static final String KEY_LOCATION = "location";
++    private static final String KEY_CALENDAR = "calendar";
++
++    private static final int MAX_EVENTS = 20;
++    private static final int MAX_DAYS = 31;
++    private static final int DEFAULT_MINUTES = 60;
++    private static final int EPOCH_JULIAN_DAY = 2440588;
++    private static final int EVENT_OPERATION = 0;
++    private static final int NO_ROWS = 0;
++
++    private static final String READ_PERMISSION = Manifest.permission.READ_CALENDAR;
++    private static final String WRITE_PERMISSION = Manifest.permission.WRITE_CALENDAR;
++
++    private static final String NO_READ_PERMISSION =
++            "The Calendar app does not have the READ_CALENDAR permission.";
++    private static final String NO_WRITE_PERMISSION =
++            "The Calendar app does not have the WRITE_CALENDAR permission.";
++    private static final String BAD_RANGE =
++            "The parameter to is before the parameter from or more than "
++                    + MAX_DAYS + " days after it.";
++    private static final String END_NOT_AFTER_START =
++            "The parameter end is not after the parameter start.";
++    private static final String BAD_ID = "The id is not an event id: ";
++    private static final String NO_EVENT = "There is no event with the id ";
++    private static final String NO_CALENDAR =
++            "The phone has no calendar that accepts events, and the app could not make an offline one.";
++    private static final String SAVE_FAILED = "The calendar provider did not store the event.";
++    private static final String NO_ROW = "The calendar provider did not answer the query.";
++
++    private static final String EMPTY = "";
++    private static final String TRUE = "true";
++    private static final String SEPARATOR = "/";
++    private static final String ALL_DAY_TIME_ZONE = "UTC";
++    private static final String VISIBLE = Calendars.VISIBLE + "=1";
++    private static final String WRITEABLE_VISIBLE = Calendars.CALENDAR_ACCESS_LEVEL + ">="
++            + Calendars.CAL_ACCESS_CONTRIBUTOR + " AND " + Calendars.VISIBLE + "=1";
++    private static final String EVENT_ORDER = Instances.BEGIN + " ASC";
++
++    private static final String[] INSTANCE_PROJECTION = new String[] {
++            Instances.EVENT_ID,
++            Instances.TITLE,
++            Instances.BEGIN,
++            Instances.END,
++            Instances.ALL_DAY,
++            Instances.START_DAY,
++            Instances.END_DAY,
++            Instances.EVENT_LOCATION,
++            Instances.CALENDAR_DISPLAY_NAME,
++    };
++    private static final int INSTANCE_EVENT_ID = 0;
++    private static final int INSTANCE_TITLE = 1;
++    private static final int INSTANCE_BEGIN = 2;
++    private static final int INSTANCE_END = 3;
++    private static final int INSTANCE_ALL_DAY = 4;
++    private static final int INSTANCE_START_DAY = 5;
++    private static final int INSTANCE_END_DAY = 6;
++    private static final int INSTANCE_LOCATION = 7;
++    private static final int INSTANCE_CALENDAR = 8;
++
++    private static final String[] CALENDAR_PROJECTION = new String[] {
++            Calendars._ID,
++            Calendars.CALENDAR_DISPLAY_NAME,
++            Calendars.OWNER_ACCOUNT,
++            Calendars.ACCOUNT_NAME,
++            Calendars.ACCOUNT_TYPE,
++            Calendars.MAX_REMINDERS,
++    };
++    private static final int CALENDAR_ID = 0;
++    private static final int CALENDAR_DISPLAY_NAME = 1;
++    private static final int CALENDAR_OWNER = 2;
++    private static final int CALENDAR_ACCOUNT_NAME = 3;
++    private static final int CALENDAR_ACCOUNT_TYPE = 4;
++    private static final int CALENDAR_MAX_REMINDERS = 5;
++
++    private static final String[] EVENT_PROJECTION = new String[] {
++            Events.TITLE,
++            Events.ACCOUNT_NAME,
++            Events.ACCOUNT_TYPE,
++    };
++    private static final int EVENT_TITLE = 0;
++    private static final int EVENT_ACCOUNT_NAME = 1;
++    private static final int EVENT_ACCOUNT_TYPE = 2;
++
++    private EventStore() {
++    }
++
++    static Reply list(Context context, Args args) throws Failure {
++        requireRead(context);
++        LocalDate from = args.date(PARAM_FROM);
++        LocalDate to = args.has(PARAM_TO) ? args.date(PARAM_TO) : from;
++        long days = ChronoUnit.DAYS.between(from, to);
++        if (days < 0 || days > MAX_DAYS) {
++            throw Failure.invalid(BAD_RANGE);
++        }
++        ZoneId zone = ZoneId.systemDefault();
++        long windowStart = startOfDay(from, zone);
++        long windowEnd = startOfDay(to.plusDays(1), zone);
++        Uri.Builder builder = Instances.CONTENT_URI.buildUpon();
++        ContentUris.appendId(builder, startOfDay(from.minusDays(1), zone));
++        ContentUris.appendId(builder, startOfDay(to.plusDays(2), zone));
++        List<Reply> items = new ArrayList<>();
++        try (Cursor cursor = context.getContentResolver().query(builder.build(),
++                INSTANCE_PROJECTION, VISIBLE, null, EVENT_ORDER)) {
++            if (cursor == null) {
++                return Reply.items(items);
++            }
++            while (items.size() < MAX_EVENTS && cursor.moveToNext()) {
++                if (overlaps(cursor, from, to, windowStart, windowEnd)) {
++                    items.add(item(cursor, zone));
++                }
++            }
++        }
++        return Reply.items(items);
++    }
++
++    static Reply add(Context context, Args args) throws Failure {
++        requireWrite(context);
++        String title = args.text(PARAM_TITLE);
++        LocalDateTime start = args.dateTime(PARAM_START);
++        boolean hasEnd = args.has(PARAM_END);
++        LocalDateTime end = hasEnd ? args.dateTime(PARAM_END) : start.plusMinutes(DEFAULT_MINUTES);
++        if (!end.isAfter(start)) {
++            throw Failure.invalid(END_NOT_AFTER_START);
++        }
++        String location = args.text(PARAM_LOCATION);
++        String description = args.text(PARAM_DESCRIPTION);
++        boolean allDay = args.flag(PARAM_ALL_DAY, false);
++        LocalDate firstDay = start.toLocalDate();
++        LocalDate lastDay = hasEnd ? end.toLocalDate() : firstDay;
++        CalendarRow calendar = calendar(context);
++        ArrayList<CalendarEventModel.ReminderEntry> reminders = reminders(context, calendar);
++        long startMillis = allDay ? utc(firstDay) : millis(start);
++        long endMillis = allDay ? utc(lastDay.plusDays(1)) : millis(end);
++        String timeZone = allDay ? ALL_DAY_TIME_ZONE : Utils.getTimeZone(context, null);
++        ContentValues values = eventValues(calendar.id, title, startMillis, endMillis, allDay,
++                location, description, !reminders.isEmpty(), timeZone);
++        ArrayList<ContentProviderOperation> operations = new ArrayList<>();
++        operations.add(ContentProviderOperation.newInsert(Events.CONTENT_URI)
++                .withValues(values).build());
++        for (CalendarEventModel.ReminderEntry reminder : reminders) {
++            ContentValues reminderValues = new ContentValues();
++            reminderValues.put(Reminders.MINUTES, reminder.getMinutes());
++            reminderValues.put(Reminders.METHOD, reminder.getMethod());
++            operations.add(ContentProviderOperation.newInsert(Reminders.CONTENT_URI)
++                    .withValueBackReference(Reminders.EVENT_ID, EVENT_OPERATION)
++                    .withValues(reminderValues).build());
++        }
++        ContentProviderResult[] results;
++        try {
++            results = context.getContentResolver()
++                    .applyBatch(CalendarContract.AUTHORITY, operations);
++        } catch (RemoteException | OperationApplicationException error) {
++            throw Failure.unavailable(SAVE_FAILED);
++        }
++        if (results == null || results.length == 0
++                || results[EVENT_OPERATION].uri == null) {
++            throw Failure.unavailable(SAVE_FAILED);
++        }
++        long id = ContentUris.parseId(results[EVENT_OPERATION].uri);
++        Reply reply = Reply.of()
++                .put(KEY_ID, Long.toString(id))
++                .put(KEY_TITLE, title);
++        if (allDay) {
++            reply.put(KEY_START, firstDay.toString()).put(KEY_END, lastDay.toString());
++        } else {
++            reply.put(KEY_START, start.format(Format.DATE_TIME))
++                    .put(KEY_END, end.format(Format.DATE_TIME));
++        }
++        return reply.put(KEY_CALENDAR, calendar.displayName);
++    }
++
++    static Reply delete(Context context, String id) throws Failure {
++        requireWrite(context);
++        long eventId = eventId(id);
++        ContentResolver resolver = context.getContentResolver();
++        String title;
++        String accountName;
++        String accountType;
++        try (Cursor cursor = resolver.query(
++                ContentUris.withAppendedId(Events.CONTENT_URI, eventId),
++                EVENT_PROJECTION, null, null, null)) {
++            if (cursor == null) {
++                throw Failure.unavailable(NO_ROW);
++            }
++            if (!cursor.moveToFirst()) {
++                throw Failure.notFound(NO_EVENT + id);
++            }
++            title = cursor.getString(EVENT_TITLE);
++            accountName = cursor.getString(EVENT_ACCOUNT_NAME);
++            accountType = cursor.getString(EVENT_ACCOUNT_TYPE);
++        }
++        Uri events = CalendarContract.ACCOUNT_TYPE_LOCAL.equals(accountType)
++                ? localCalendarEvents(accountName)
++                : Events.CONTENT_URI;
++        if (resolver.delete(ContentUris.withAppendedId(events, eventId), null, null) == NO_ROWS) {
++            throw Failure.notFound(NO_EVENT + id);
++        }
++        return Reply.of()
++                .put(KEY_ID, id)
++                .put(KEY_TITLE, title == null ? EMPTY : title);
++    }
++
++    private static boolean overlaps(Cursor cursor, LocalDate from, LocalDate to, long windowStart,
++            long windowEnd) {
++        if (cursor.getInt(INSTANCE_ALL_DAY) != 0) {
++            LocalDate first = day(cursor.getInt(INSTANCE_START_DAY));
++            LocalDate last = day(cursor.getInt(INSTANCE_END_DAY));
++            return !last.isBefore(from) && !first.isAfter(to);
++        }
++        return cursor.getLong(INSTANCE_BEGIN) < windowEnd
++                && cursor.getLong(INSTANCE_END) > windowStart;
++    }
++
++    private static Reply item(Cursor cursor, ZoneId zone) {
++        boolean allDay = cursor.getInt(INSTANCE_ALL_DAY) != 0;
++        String title = cursor.getString(INSTANCE_TITLE);
++        Reply item = Reply.of()
++                .put(KEY_ID, Long.toString(cursor.getLong(INSTANCE_EVENT_ID)))
++                .put(KEY_TITLE, title == null ? EMPTY : title);
++        if (allDay) {
++            item.put(KEY_START, day(cursor.getInt(INSTANCE_START_DAY)).toString())
++                    .put(KEY_END, day(cursor.getInt(INSTANCE_END_DAY)).toString())
++                    .put(KEY_ALL_DAY, true);
++        } else {
++            item.put(KEY_START, at(cursor.getLong(INSTANCE_BEGIN), zone))
++                    .put(KEY_END, at(cursor.getLong(INSTANCE_END), zone));
++        }
++        String location = cursor.getString(INSTANCE_LOCATION);
++        if (location != null && !location.isEmpty()) {
++            item.put(KEY_LOCATION, location);
++        }
++        String calendar = cursor.getString(INSTANCE_CALENDAR);
++        return item.put(KEY_CALENDAR, calendar == null ? EMPTY : calendar);
++    }
++
++    private static ContentValues eventValues(long calendarId, String title, long startMillis,
++            long endMillis, boolean allDay, String location, String description, boolean hasAlarm,
++            String timeZone) {
++        ContentValues values = new ContentValues();
++        values.put(Events.CALENDAR_ID, calendarId);
++        values.put(Events.TITLE, title);
++        values.put(Events.ALL_DAY, allDay ? 1 : 0);
++        values.put(Events.EVENT_TIMEZONE, timeZone);
++        values.put(Events.DTSTART, startMillis);
++        values.put(Events.DTEND, endMillis);
++        values.put(Events.DURATION, (String) null);
++        values.put(Events.EVENT_LOCATION, trim(location));
++        values.put(Events.DESCRIPTION, trim(description));
++        values.put(Events.AVAILABILITY, Events.AVAILABILITY_BUSY);
++        values.put(Events.ACCESS_LEVEL, Events.ACCESS_DEFAULT);
++        values.put(Events.STATUS, Events.STATUS_CONFIRMED);
++        values.put(Events.HAS_ATTENDEE_DATA, 1);
++        values.put(Events.HAS_ALARM, hasAlarm ? 1 : 0);
++        return values;
++    }
++
++    private static ArrayList<CalendarEventModel.ReminderEntry> reminders(Context context,
++            CalendarRow calendar) {
++        if (calendar.maxReminders <= NO_ROWS) {
++            return new ArrayList<>();
++        }
++        return new CalendarEventModel(context).mReminders;
++    }
++
++    private static CalendarRow calendar(Context context) throws Failure {
++        String wanted = Utils.getSharedPreference(context,
++                GeneralPreferences.KEY_DEFAULT_CALENDAR, (String) null);
++        CalendarRow chosen = choose(context, wanted);
++        if (chosen != null) {
++            return chosen;
++        }
++        return create(context);
++    }
++
++    private static CalendarRow choose(Context context, String wanted) throws Failure {
++        try (Cursor cursor = context.getContentResolver().query(Calendars.CONTENT_URI,
++                CALENDAR_PROJECTION, WRITEABLE_VISIBLE, null, null)) {
++            if (cursor == null) {
++                throw Failure.unavailable(NO_ROW);
++            }
++            CalendarRow first = null;
++            CalendarRow primary = null;
++            while (cursor.moveToNext()) {
++                CalendarRow row = row(cursor);
++                if (first == null) {
++                    first = row;
++                }
++                if (wanted != null && wanted.equals(row.owner + SEPARATOR + row.displayName)) {
++                    return row;
++                }
++                if (wanted == null && primary == null && row.owner != null
++                        && row.owner.equals(row.accountName)
++                        && !CalendarContract.ACCOUNT_TYPE_LOCAL.equals(row.accountType)) {
++                    primary = row;
++                }
++            }
++            return primary != null ? primary : first;
++        }
++    }
++
++    private static CalendarRow create(Context context) throws Failure {
++        String name = context.getString(R.string.offline_account_name);
++        Uri created;
++        try {
++            created = new CalendarDataSource((Application) context.getApplicationContext())
++                    .addLocalCalendar(name, name);
++        } catch (IllegalArgumentException error) {
++            throw Failure.unavailable(NO_CALENDAR);
++        }
++        long id = ContentUris.parseId(created);
++        try (Cursor cursor = context.getContentResolver().query(
++                ContentUris.withAppendedId(Calendars.CONTENT_URI, id),
++                CALENDAR_PROJECTION, null, null, null)) {
++            if (cursor == null || !cursor.moveToFirst()) {
++                throw Failure.unavailable(NO_CALENDAR);
++            }
++            return row(cursor);
++        }
++    }
++
++    private static CalendarRow row(Cursor cursor) {
++        return new CalendarRow(cursor.getLong(CALENDAR_ID),
++                cursor.getString(CALENDAR_DISPLAY_NAME),
++                cursor.getString(CALENDAR_OWNER),
++                cursor.getString(CALENDAR_ACCOUNT_NAME),
++                cursor.getString(CALENDAR_ACCOUNT_TYPE),
++                cursor.getInt(CALENDAR_MAX_REMINDERS));
++    }
++
++    private static Uri localCalendarEvents(String accountName) {
++        return Events.CONTENT_URI.buildUpon()
++                .appendQueryParameter(CalendarContract.CALLER_IS_SYNCADAPTER, TRUE)
++                .appendQueryParameter(Calendars.ACCOUNT_NAME, accountName)
++                .appendQueryParameter(Calendars.ACCOUNT_TYPE, CalendarContract.ACCOUNT_TYPE_LOCAL)
++                .build();
++    }
++
++    private static long eventId(String id) throws Failure {
++        try {
++            return Long.parseLong(id);
++        } catch (NumberFormatException error) {
++            throw Failure.invalid(BAD_ID + id);
++        }
++    }
++
++    private static long startOfDay(LocalDate date, ZoneId zone) {
++        return date.atStartOfDay(zone).toInstant().toEpochMilli();
++    }
++
++    private static long utc(LocalDate date) {
++        return date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli();
++    }
++
++    private static long millis(LocalDateTime time) {
++        return time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
++    }
++
++    private static String at(long time, ZoneId zone) {
++        return Instant.ofEpochMilli(time).atZone(zone).format(Format.DATE_TIME);
++    }
++
++    private static LocalDate day(int julianDay) {
++        return LocalDate.ofEpochDay(julianDay - EPOCH_JULIAN_DAY);
++    }
++
++    private static String trim(String value) {
++        return value == null ? null : value.trim();
++    }
++
++    private static void requireRead(Context context) throws Failure {
++        if (context.checkSelfPermission(READ_PERMISSION) != PackageManager.PERMISSION_GRANTED) {
++            throw Failure.denied(NO_READ_PERMISSION);
++        }
++    }
++
++    private static void requireWrite(Context context) throws Failure {
++        requireRead(context);
++        if (context.checkSelfPermission(WRITE_PERMISSION) != PackageManager.PERMISSION_GRANTED) {
++            throw Failure.denied(NO_WRITE_PERMISSION);
++        }
++    }
++
++    private static final class CalendarRow {
++        final long id;
++        final String displayName;
++        final String owner;
++        final String accountName;
++        final String accountType;
++        final int maxReminders;
++
++        CalendarRow(long id, String displayName, String owner, String accountName,
++                String accountType, int maxReminders) {
++            this.id = id;
++            this.displayName = displayName;
++            this.owner = owner;
++            this.accountName = accountName;
++            this.accountType = accountType;
++            this.maxReminders = maxReminders;
++        }
++    }
++}

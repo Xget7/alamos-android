@@ -1,0 +1,566 @@
+diff --git a/Android.bp b/Android.bp
+index 72e18b7..ff2e108 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -531,6 +531,8 @@ android_library {
+     // in QuickstepResLib to take precendece, so it should be the final
+     // dependency. See b/208647810 for how this can go wrong.
+     static_libs: [
++        "alamos_bar_host",
++        "alamos_home",
+         "SystemUI-statsd",
+         "QuickstepResLib",
+         // Compose dep
+diff --git a/quickstep/src/com/android/launcher3/icons/LauncherIconProviderImpl.kt b/quickstep/src/com/android/launcher3/icons/LauncherIconProviderImpl.kt
+index fcd2c52..e35fdf1 100644
+--- a/quickstep/src/com/android/launcher3/icons/LauncherIconProviderImpl.kt
++++ b/quickstep/src/com/android/launcher3/icons/LauncherIconProviderImpl.kt
+@@ -18,11 +18,13 @@ package com.android.launcher3.icons
+ 
+ import android.content.Context
+ import android.content.pm.ApplicationInfo
++import android.content.pm.ComponentInfo
+ import android.content.pm.PackageItemInfo
+ import android.content.res.Resources.NotFoundException
+ import android.graphics.drawable.AdaptiveIconDrawable
+ import android.graphics.drawable.Drawable
+ import android.util.Log
++import app.alamos.home.HomeLook
+ import com.android.launcher3.LauncherModel
+ import com.android.launcher3.dagger.ApplicationContext
+ import com.android.launcher3.dagger.LauncherAppSingleton
+@@ -69,6 +71,12 @@ constructor(
+             appInfo.longVersionCode.toString(),
+         )
+ 
++    override fun getIcon(info: ComponentInfo, iconDpi: Int): Drawable =
++        HomeLook.icon(mContext, info.packageName) ?: super.getIcon(info, iconDpi)
++
++    override fun getIcon(info: ApplicationInfo, iconDpi: Int): Drawable =
++        HomeLook.icon(mContext, info.packageName) ?: super.getIcon(info, iconDpi)
++
+     override fun loadPackageIcon(
+         info: PackageItemInfo,
+         appInfo: ApplicationInfo,
+diff --git a/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java b/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java
+index ba7d96c..c5aec2c 100644
+--- a/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java
++++ b/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java
+@@ -19,6 +19,7 @@ import static android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM;
+ import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
+ import static android.os.Trace.TRACE_TAG_APP;
+ import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
++import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
+ import static android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM;
+ import static android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+ import static android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+@@ -47,7 +48,12 @@ import static com.android.launcher3.util.Executors.getTaskbarUiThread;
+ import static com.android.quickstep.RecentsFilterState.EMPTY_FILTER;
+ import static com.android.quickstep.util.AnimUtils.completeRunnableListCallback;
+ import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_DUAL_SHADE_ENABLED;
++import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_IME_VISIBLE;
++import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_NOTIFICATION_PANEL_EXPANDED;
+ import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_NOTIFICATION_PANEL_VISIBLE;
++import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_QUICK_SETTINGS_EXPANDED;
++import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_STATUS_BAR_KEYGUARD_SHOWING;
++import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_STATUS_BAR_KEYGUARD_SHOWING_OCCLUDED;
+ import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_VOICE_INTERACTION_WINDOW_SHOWING;
+ import static com.android.wm.shell.Flags.enableBubbleBar;
+ import static com.android.wm.shell.Flags.enableBubbleBarOnPhones;
+@@ -97,6 +103,8 @@ import androidx.annotation.AnyThread;
+ import androidx.annotation.MainThread;
+ import androidx.annotation.NonNull;
+ import androidx.annotation.Nullable;
++
++import app.alamos.bar.host.SystemBarHost;
+ import androidx.annotation.UiThread;
+ import androidx.annotation.VisibleForTesting;
+ 
+@@ -300,6 +308,12 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
+     private final boolean mIsNavbarHintEnabled;
+ 
+     private boolean mIsDestroyed = false;
++    @Nullable private SystemBarHost mAlamosBar;
++    private final java.util.function.Consumer<Boolean> mAlamosDrawerObserver =
++            visible -> getDragLayer().post(() -> setAlamosDrawerVisible(visible));
++    private boolean mAlamosSystemCovered;
++    private boolean mAlamosDrawerVisible;
++    private boolean mAlamosOverlayVisible;
+ 
+     // The bounds of the taskbar items relative to TaskbarDragLayer
+     private final Rect mTransientTaskbarBounds = new Rect();
+@@ -655,7 +669,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
+         mLastRequestedNonFullscreenSize = getDefaultTaskbarWindowSize();
+         mWindowLayoutParams = createAllWindowParams();
+         mLastUpdatedLayoutParams = new WindowManager.LayoutParams();
+-
++        attachAlamosBar();
+ 
+         AnimatorSet recreateAnim = null;
+         if (duration > 0) {
+@@ -1286,6 +1300,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
+         onViewDestroyed();
+         removeTaskbarSnapshot();
+         mIsDestroyed = true;
++        detachAlamosBar();
+         setUIController(TaskbarUIController.DEFAULT);
+         mControllers.onDestroy();
+         MAIN_EXECUTOR.execute(() -> {
+@@ -1320,6 +1335,11 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
+         mControllers.voiceInteractionWindowController.setIsVoiceInteractionWindowVisible(
+                 (systemUiStateFlags & SYSUI_STATE_VOICE_INTERACTION_WINDOW_SHOWING) != 0, fromInit);
+         mControllers.uiController.updateStateForSysuiFlags(systemUiStateFlags);
++        if (mAlamosBar != null) {
++            mAlamosBar.typing((systemUiStateFlags & SYSUI_STATE_IME_VISIBLE) != 0);
++            mAlamosSystemCovered = hidesAlamosBar(systemUiStateFlags);
++            updateAlamosBarVisibility();
++        }
+         mControllers.bubbleControllers.ifPresent(controllers -> {
+             controllers.bubbleBarController.updateStateForSysuiFlags(systemUiStateFlags);
+             controllers.bubbleStashedHandleViewController.ifPresent(controller ->
+@@ -1504,6 +1524,63 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
+     public void onNavButtonsDarkIntensityChanged(float darkIntensity) {
+         mControllers.navbarButtonsViewController.getTaskbarNavButtonDarkIntensity().updateValue(
+                 darkIntensity);
++        if (mAlamosBar != null) {
++            mAlamosBar.darkIntensity(darkIntensity);
++        }
++    }
++
++    @Nullable
++    public SystemBarHost getAlamosBar() {
++        return mAlamosBar;
++    }
++
++    private void attachAlamosBar() {
++        detachAlamosBar();
++        if (!isPhoneGestureNavMode() || !isPrimaryDisplay()) {
++            return;
++        }
++        mAlamosBar = new SystemBarHost(this);
++        BaseDragLayer.LayoutParams params = new BaseDragLayer.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
++        params.gravity = Gravity.BOTTOM;
++        params.ignoreInsets = true;
++        mDragLayer.addView(mAlamosBar.getView(), params);
++        updateAlamosBarVisibility();
++        mAlamosBar.start();
++        com.android.launcher3.allapps.LauncherAllAppsContainerView.observeDrawer(mAlamosDrawerObserver);
++    }
++
++    public void setAlamosDrawerVisible(boolean visible) {
++        mAlamosDrawerVisible = visible;
++        updateAlamosBarVisibility();
++    }
++
++    public void setAlamosOverlayVisible(boolean visible) {
++        mAlamosOverlayVisible = visible;
++        updateAlamosBarVisibility();
++    }
++
++    private void updateAlamosBarVisibility() {
++        if (mAlamosBar != null) {
++            mAlamosBar.hidden(mAlamosSystemCovered || mAlamosDrawerVisible || mAlamosOverlayVisible);
++        }
++    }
++
++    private void detachAlamosBar() {
++        if (mAlamosBar == null) {
++            return;
++        }
++        com.android.launcher3.allapps.LauncherAllAppsContainerView.removeDrawerObserver(mAlamosDrawerObserver);
++        mAlamosBar.stop();
++        mDragLayer.removeView(mAlamosBar.getView());
++        mAlamosBar = null;
++    }
++
++    private static boolean hidesAlamosBar(long systemUiStateFlags) {
++        boolean keyguard = (systemUiStateFlags & SYSUI_STATE_STATUS_BAR_KEYGUARD_SHOWING) != 0
++                && (systemUiStateFlags & SYSUI_STATE_STATUS_BAR_KEYGUARD_SHOWING_OCCLUDED) == 0;
++        boolean shade = (systemUiStateFlags
++                & (SYSUI_STATE_NOTIFICATION_PANEL_EXPANDED | SYSUI_STATE_QUICK_SETTINGS_EXPANDED)) != 0;
++        return keyguard || shade;
+     }
+ 
+     /**
+@@ -1655,7 +1732,8 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
+         if (isPhoneMode()) {
+             return isThreeButtonNav() ?
+                     resources.getDimensionPixelSize(R.dimen.taskbar_phone_size) :
+-                    resources.getDimensionPixelSize(R.dimen.taskbar_stashed_size);
++                    // Allow room for the Home controls without increasing app insets.
++                    Math.round(56 * resources.getDisplayMetrics().density);
+         }
+ 
+         int bubbleBarTop = mControllers.bubbleControllers.map(bubbleControllers ->
+diff --git a/quickstep/src/com/android/launcher3/taskbar/TaskbarInsetsController.kt b/quickstep/src/com/android/launcher3/taskbar/TaskbarInsetsController.kt
+index cfec0db..0bb19c2 100644
+--- a/quickstep/src/com/android/launcher3/taskbar/TaskbarInsetsController.kt
++++ b/quickstep/src/com/android/launcher3/taskbar/TaskbarInsetsController.kt
+@@ -464,6 +464,9 @@ class TaskbarInsetsController(val context: TaskbarActivityContext) : LoggableTas
+             touchableInsets = TOUCHABLE_INSETS_REGION
+             debugTouchableRegion.lastSetTouchableReason = ICONS_INVISIBLE
+         }
++        if (context.dragLayer.alpha >= AlphaUpdateListener.ALPHA_CUTOFF_THRESHOLD) {
++            context.alamosBar?.addTouchable(insetsInfo.touchableRegion)
++        }
+         // Always have nav buttons be touchable
+         controllers.navbarButtonsViewController.addVisibleButtonsRegion(
+             context.dragLayer,
+diff --git a/quickstep/src/com/android/launcher3/taskbar/allapps/TaskbarAllAppsController.java b/quickstep/src/com/android/launcher3/taskbar/allapps/TaskbarAllAppsController.java
+index 56c18a0..d5f2514 100644
+--- a/quickstep/src/com/android/launcher3/taskbar/allapps/TaskbarAllAppsController.java
++++ b/quickstep/src/com/android/launcher3/taskbar/allapps/TaskbarAllAppsController.java
+@@ -240,6 +240,7 @@ public final class TaskbarAllAppsController {
+                 mSearchSessionController,
+                 showKeyboard);
+ 
++        mControllers.taskbarActivityContext.setAlamosOverlayVisible(true);
+         viewController.show(animate);
+         mAppsView = mOverlayContext.getAppsView();
+         if (!LauncherModel.useModelRepositoryBinding()) {
+@@ -279,6 +280,7 @@ public final class TaskbarAllAppsController {
+         mSlideInView = null;
+         mAppsView = null;
+         mTaskbarUiState.setTaskbarAllAppsOpen(false);
++        mControllers.taskbarActivityContext.setAlamosOverlayVisible(false);
+     }
+ 
+     @Nullable
+diff --git a/res/values/styles.xml b/res/values/styles.xml
+index aaea321..af44a7f 100644
+--- a/res/values/styles.xml
++++ b/res/values/styles.xml
+@@ -412,7 +412,7 @@
+     </style>
+ 
+     <!-- Intentionally empty so we can override -->
+-    <style name="BaseIcon.Workspace" parent="BaseIcon.Workspace.Shadows">
++    <style name="BaseIcon.Workspace" parent="BaseIcon">
+     </style>
+ 
+     <!-- Theme for the popup container -->
+diff --git a/src/com/android/launcher3/BubbleTextView.java b/src/com/android/launcher3/BubbleTextView.java
+index 0def97e..7a9e9fe 100644
+--- a/src/com/android/launcher3/BubbleTextView.java
++++ b/src/com/android/launcher3/BubbleTextView.java
+@@ -84,6 +84,8 @@ import androidx.annotation.UiThread;
+ import androidx.annotation.VisibleForTesting;
+ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+ 
++import app.alamos.home.HomeLook;
++
+ import com.android.launcher3.accessibility.BaseAccessibilityDelegate;
+ import com.android.launcher3.anim.AnimatedFloat;
+ import com.android.launcher3.apppairs.AppPairIcon;
+@@ -388,6 +390,8 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
+         }
+ 
+ 
++        HomeLook.styleLabel(this);
++
+         mIconSize = a.getDimensionPixelSize(R.styleable.BubbleTextView_iconSizeOverride,
+                 defaultIconSize);
+         a.recycle();
+diff --git a/src/com/android/launcher3/CellLayout.java b/src/com/android/launcher3/CellLayout.java
+index 2fd4bff..5b5b948 100644
+--- a/src/com/android/launcher3/CellLayout.java
++++ b/src/com/android/launcher3/CellLayout.java
+@@ -770,10 +770,9 @@ public class CellLayout extends ViewGroup {
+             CellLayoutLayoutParams params, boolean markCells) {
+         final CellLayoutLayoutParams lp = params;
+ 
+-        // Hotseat icons - remove text
+         if (child instanceof BubbleTextView) {
+             BubbleTextView bubbleChild = (BubbleTextView) child;
+-            bubbleChild.setContainerTextVisibility(mContainerType != HOTSEAT);
++            bubbleChild.setContainerTextVisibility(true);
+         }
+ 
+         child.setScaleX(DEFAULT_SCALE);
+diff --git a/src/com/android/launcher3/DeviceProfile.java b/src/com/android/launcher3/DeviceProfile.java
+index fd203ab..3f3062e 100644
+--- a/src/com/android/launcher3/DeviceProfile.java
++++ b/src/com/android/launcher3/DeviceProfile.java
+@@ -1211,7 +1211,10 @@ public class DeviceProfile {
+             case CellLayout.HOTSEAT:
+                 // The hotseat is the only container where the cell height is going to be
+                 // different from the content within that cell.
+-                return getWorkspaceProfile().getIconSizePx();
++                return WorkspaceProfile.Factory.labeledIconHeightPx(
++                        getWorkspaceProfile().getIconSizePx(),
++                        getWorkspaceProfile().getIconDrawablePaddingPx(),
++                        getWorkspaceProfile().getIconTextSizePx());
+             default:
+                 // ??
+                 return 0;
+diff --git a/src/com/android/launcher3/Workspace.java b/src/com/android/launcher3/Workspace.java
+index 6e41705..aae7235 100644
+--- a/src/com/android/launcher3/Workspace.java
++++ b/src/com/android/launcher3/Workspace.java
+@@ -91,6 +91,8 @@ import androidx.annotation.Nullable;
+ import androidx.annotation.VisibleForTesting;
+ import androidx.core.view.ViewCompat;
+ 
++import app.alamos.home.HomeHeader;
++
+ import com.android.app.animation.Interpolators;
+ import com.android.launcher3.accessibility.AccessibleDragListenerAdapter;
+ import com.android.launcher3.accessibility.WorkspaceAccessibilityHelper;
+@@ -726,7 +728,12 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
+      */
+     public void bindAndInitFirstWorkspaceScreen() {
+         // Add the first page
+-        insertNewWorkspaceScreen(Workspace.FIRST_SCREEN_ID, getChildCount());
++        CellLayout firstPage = insertNewWorkspaceScreen(Workspace.FIRST_SCREEN_ID, getChildCount());
++        CellLayoutLayoutParams lp = new CellLayoutLayoutParams(
++                0, 0, firstPage.getCountX(), HomeHeader.ROWS);
++        lp.canReorder = false;
++        firstPage.addViewToCellLayout(new HomeHeader(getContext()), 0,
++                R.id.search_container_workspace, lp, true);
+     }
+ 
+     public void removeAllWorkspaceScreens() {
+diff --git a/src/com/android/launcher3/WorkspaceLayoutManager.java b/src/com/android/launcher3/WorkspaceLayoutManager.java
+index e69faab..1828982 100644
+--- a/src/com/android/launcher3/WorkspaceLayoutManager.java
++++ b/src/com/android/launcher3/WorkspaceLayoutManager.java
+@@ -107,20 +107,14 @@ public interface WorkspaceLayoutManager {
+             throw new RuntimeException("Screen id should not be extra empty screen: " + screenId);
+         }
+ 
++        if (child instanceof FolderIcon) {
++            ((FolderIcon) child).setTextVisible(true);
++        }
+         final CellLayout layout;
+         if (container == LauncherSettings.Favorites.CONTAINER_HOTSEAT
+                 || container == LauncherSettings.Favorites.CONTAINER_HOTSEAT_PREDICTION) {
+             layout = getHotseat();
+-
+-            // Hide folder title in the hotseat
+-            if (child instanceof FolderIcon) {
+-                ((FolderIcon) child).setTextVisible(false);
+-            }
+         } else {
+-            // Show folder title if not in the hotseat
+-            if (child instanceof FolderIcon) {
+-                ((FolderIcon) child).setTextVisible(true);
+-            }
+             layout = getScreenWithId(screenId);
+         }
+ 
+diff --git a/src/com/android/launcher3/allapps/LauncherAllAppsContainerView.java b/src/com/android/launcher3/allapps/LauncherAllAppsContainerView.java
+index 6daba68..94f1279 100644
+--- a/src/com/android/launcher3/allapps/LauncherAllAppsContainerView.java
++++ b/src/com/android/launcher3/allapps/LauncherAllAppsContainerView.java
+@@ -28,6 +28,44 @@ import com.android.launcher3.statemanager.StateManager;
+  */
+ public class LauncherAllAppsContainerView extends ActivityAllAppsContainerView<Launcher> {
+ 
++    private static final java.util.Set<java.util.function.Consumer<Boolean>> sBarListeners =
++            new java.util.HashSet<>();
++    private static LauncherAllAppsContainerView sVisibleDrawer;
++
++    public static synchronized void observeDrawer(java.util.function.Consumer<Boolean> listener) {
++        sBarListeners.add(listener);
++        listener.accept(sVisibleDrawer != null);
++    }
++
++    public static synchronized void removeDrawerObserver(java.util.function.Consumer<Boolean> listener) {
++        sBarListeners.remove(listener);
++    }
++
++    @Override
++    public void onVisibilityAggregated(boolean visible) {
++        super.onVisibilityAggregated(visible);
++        updateDrawerVisible(visible);
++    }
++
++    @Override
++    protected void onDetachedFromWindow() {
++        updateDrawerVisible(false);
++        super.onDetachedFromWindow();
++    }
++
++    private void updateDrawerVisible(boolean visible) {
++        synchronized (LauncherAllAppsContainerView.class) {
++            if (visible && (getDisplay() == null
++                    || getDisplay().getDisplayId() != android.view.Display.DEFAULT_DISPLAY)) return;
++            if (!visible && sVisibleDrawer != this) return;
++            boolean wasVisible = sVisibleDrawer != null;
++            sVisibleDrawer = visible ? this : null;
++            if (visible != wasVisible) {
++                for (var listener : sBarListeners) listener.accept(visible);
++            }
++        }
++    }
++
+     public LauncherAllAppsContainerView(Context context) {
+         this(context, null);
+     }
+diff --git a/src/com/android/launcher3/deviceprofile/HotseatProfile.kt b/src/com/android/launcher3/deviceprofile/HotseatProfile.kt
+index 78bc475..24c3ee7 100644
+--- a/src/com/android/launcher3/deviceprofile/HotseatProfile.kt
++++ b/src/com/android/launcher3/deviceprofile/HotseatProfile.kt
+@@ -20,8 +20,7 @@ import com.android.launcher3.DeviceProfile
+ import com.android.launcher3.InvariantDeviceProfile
+ import com.android.launcher3.Utilities.getIconVisibleSizePx
+ import com.android.launcher3.deviceprofile.HotseatProfileInitialValues.Factory.calculateHotseatBarSizePx
+-import com.android.launcher3.folder.ClippedFolderIconLayoutRule.ICON_OVERLAP_FACTOR
+-import kotlin.math.ceil
++import com.android.launcher3.deviceprofile.WorkspaceProfile.Factory.labeledIconHeightPx
+ import kotlin.math.min
+ 
+ data class HotseatBorderAndSpace(var widthPx: Int, var columnSpan: Int, var borderSpace: Int)
+@@ -406,10 +405,15 @@ data class HotseatProfile(
+                 maxIconSpacePx = hotseatProfileInitialValues.maxIconSpacePx,
+                 barBottomSpacePx = hotseatProfileInitialValues.barBottomSpacePx,
+                 qsbSpace = hotseatProfileInitialValues.qsbSpace,
+-                cellHeightPx = ceil(workspaceProfile.iconSizePx * ICON_OVERLAP_FACTOR).toInt(),
++                cellHeightPx = workspaceProfile.cellHeightPx,
+                 barSizePx =
+                     calculateHotseatBarSizePx(
+-                        hotseatIconSizePx = workspaceProfile.iconSizePx,
++                        hotseatIconSizePx =
++                            labeledIconHeightPx(
++                                workspaceProfile.iconSizePx,
++                                workspaceProfile.iconDrawablePaddingPx,
++                                workspaceProfile.iconTextSizePx,
++                            ),
+                         barEdgePaddingPx = hotseatProfileInitialValues.barEdgePaddingPx,
+                         isVerticalBarLayout = isVerticalBarLayout,
+                         barWorkspaceSpacePx = hotseatProfileInitialValues.barWorkspaceSpacePx,
+diff --git a/src/com/android/launcher3/deviceprofile/HotseatProfileInitialValues.kt b/src/com/android/launcher3/deviceprofile/HotseatProfileInitialValues.kt
+index 35845b8..3a90f36 100644
+--- a/src/com/android/launcher3/deviceprofile/HotseatProfileInitialValues.kt
++++ b/src/com/android/launcher3/deviceprofile/HotseatProfileInitialValues.kt
+@@ -20,6 +20,7 @@ import android.content.res.Resources
+ import android.util.DisplayMetrics
+ import com.android.launcher3.InvariantDeviceProfile
+ import com.android.launcher3.R
++import com.android.launcher3.deviceprofile.WorkspaceProfile.Factory.labeledIconHeightPx
+ import com.android.launcher3.deviceprofile.parser.DeviceTypedMap.INDEX_DEFAULT
+ import com.android.launcher3.deviceprofile.parser.DeviceTypedMap.INDEX_LANDSCAPE
+ import com.android.launcher3.deviceprofile.parser.DeviceTypedMap.INDEX_TWO_PANEL_LANDSCAPE
+@@ -222,7 +223,12 @@ data class HotseatProfileInitialValues(
+                 qsbSpace = hotseatQsbSpace,
+                 barSizePx =
+                     calculateHotseatBarSizePx(
+-                        hotseatIconSizePx = responsiveWorkspaceCellSpec.iconSize,
++                        hotseatIconSizePx =
++                            labeledIconHeightPx(
++                                responsiveWorkspaceCellSpec.iconSize,
++                                responsiveWorkspaceCellSpec.iconDrawablePadding,
++                                responsiveWorkspaceCellSpec.iconTextSize,
++                            ),
+                         barEdgePaddingPx = 0,
+                         isVerticalBarLayout = isVerticalBarLayout,
+                         barWorkspaceSpacePx = 0,
+diff --git a/src/com/android/launcher3/deviceprofile/WorkspaceProfile.kt b/src/com/android/launcher3/deviceprofile/WorkspaceProfile.kt
+index bab3004..cd28a03 100644
+--- a/src/com/android/launcher3/deviceprofile/WorkspaceProfile.kt
++++ b/src/com/android/launcher3/deviceprofile/WorkspaceProfile.kt
+@@ -166,7 +166,7 @@ data class WorkspaceProfile(
+                 workspaceBottomPadding = workspaceBottomPadding,
+                 hotseatBarBottomSpacePx = hotseatProfile.barBottomSpacePx,
+                 hotseatQsbSpace = hotseatProfile.qsbSpace,
+-                iconSize = iconSizePx,
++                iconSize = labeledIconHeightPx(iconSizePx, iconDrawablePaddingPx, iconTextSizePx),
+             )
+         val cellLayoutPadding =
+             when {
+@@ -264,6 +264,10 @@ data class WorkspaceProfile(
+             )
+         }
+ 
++        fun labeledIconHeightPx(iconSizePx: Int, iconDrawablePaddingPx: Int, iconTextSizePx: Int) =
++            CellContentDimensions(iconSizePx, iconDrawablePaddingPx, iconTextSizePx, 1)
++                .getCellContentHeight()
++
+         fun calculateHotseatBarSizePx(
+             iconSizePx: Int,
+             isVerticalLayout: Boolean,
+@@ -476,7 +480,7 @@ data class WorkspaceProfile(
+                     cutout = deviceProperties.cutout,
+                     edgeMarginPx = edgeMarginPx,
+                     hotseatProfile = hotseatProfile,
+-                    iconSize = iconSizePx,
++                    iconSize = labeledIconHeightPx(iconSizePx, iconDrawablePaddingPx, iconTextSizePx),
+                     hotseatBarBottomSpacePx = hotseatProfile.barBottomSpacePx,
+                     hotseatQsbSpace = hotseatProfile.qsbSpace,
+                     isQsbInline = isQsbInline,
+diff --git a/src/com/android/launcher3/deviceprofile/WorkspaceProfileNonResponsiveFactory.kt b/src/com/android/launcher3/deviceprofile/WorkspaceProfileNonResponsiveFactory.kt
+index 358a3ec..c7b2513 100644
+--- a/src/com/android/launcher3/deviceprofile/WorkspaceProfileNonResponsiveFactory.kt
++++ b/src/com/android/launcher3/deviceprofile/WorkspaceProfileNonResponsiveFactory.kt
+@@ -31,6 +31,7 @@ import com.android.launcher3.Utilities.pxFromSp
+ import com.android.launcher3.deviceprofile.WorkspaceProfile.Factory.calculateCellSize
+ import com.android.launcher3.deviceprofile.WorkspaceProfile.Factory.calculateHotseatBarSizePx
+ import com.android.launcher3.deviceprofile.WorkspaceProfile.Factory.insetPadding
++import com.android.launcher3.deviceprofile.WorkspaceProfile.Factory.labeledIconHeightPx
+ import com.android.launcher3.testing.shared.ResourceUtils.INVALID_RESOURCE_HANDLE
+ import com.android.launcher3.testing.shared.ResourceUtils.pxFromDp
+ import kotlin.math.max
+@@ -232,7 +233,7 @@ object WorkspaceProfileNonResponsiveFactory {
+                 workspacePageIndicatorOverlapWorkspace = workspacePageIndicatorOverlapWorkspace,
+                 workspaceTopPadding = 0,
+                 workspaceBottomPadding = 0,
+-                iconSize = iconSizePx,
++                iconSize = labeledIconHeightPx(iconSizePx, iconDrawablePaddingPx, iconTextSizePx),
+                 hotseatBarBottomSpacePx = hotseatProfile.barBottomSpacePx,
+                 hotseatQsbSpace = hotseatProfile.qsbSpace,
+             )
+@@ -430,7 +431,7 @@ object WorkspaceProfileNonResponsiveFactory {
+                 workspacePageIndicatorOverlapWorkspace = workspacePageIndicatorOverlapWorkspace,
+                 workspaceTopPadding = 0,
+                 workspaceBottomPadding = 0,
+-                iconSize = iconSizePx,
++                iconSize = labeledIconHeightPx(iconSizePx, iconDrawablePaddingPx, iconTextSizePx),
+                 hotseatBarBottomSpacePx = hotseatProfile.barBottomSpacePx,
+                 hotseatQsbSpace = hotseatProfile.qsbSpace,
+             )
+diff --git a/src/com/android/launcher3/icons/IconCache.kt b/src/com/android/launcher3/icons/IconCache.kt
+index d867171..60626f0 100644
+--- a/src/com/android/launcher3/icons/IconCache.kt
++++ b/src/com/android/launcher3/icons/IconCache.kt
+@@ -33,6 +33,7 @@ import android.util.Log
+ import android.util.SparseArray
+ import androidx.annotation.AnyThread
+ import androidx.annotation.VisibleForTesting
++import app.alamos.home.HomeLook
+ import com.android.launcher3.Flags
+ import com.android.launcher3.InvariantDeviceProfile
+ import com.android.launcher3.LauncherSettings.Favorites
+@@ -582,6 +583,10 @@ constructor(
+                 )
+             else entry.contentDescription
+         info.bitmap = entry.bitmap
++        info.targetPackage?.let(HomeLook::label)?.let {
++            info.title = it
++            info.contentDescription = getUserBadgedLabel(it, info.user)
++        }
+         // Clear any previously set appTitle, if the packageOverride is no longer valid
+         info.appTitle = null
+         if (entry.bitmap == null) {
+diff --git a/src/com/android/launcher3/icons/LauncherIconProvider.java b/src/com/android/launcher3/icons/LauncherIconProvider.java
+index 10cd5cb..4cff312 100644
+--- a/src/com/android/launcher3/icons/LauncherIconProvider.java
++++ b/src/com/android/launcher3/icons/LauncherIconProvider.java
+@@ -22,6 +22,8 @@ import android.text.TextUtils;
+ import android.util.ArrayMap;
+ import android.util.Log;
+ 
++import app.alamos.home.HomeLook;
++
+ import com.android.launcher3.R;
+ import com.android.launcher3.config.FeatureFlags;
+ import com.android.launcher3.dagger.ApplicationContext;
+@@ -71,7 +73,8 @@ public class LauncherIconProvider extends IconProvider {
+         super.updateSystemState();
+         mSystemState = mSystemState.withTheme(
+                 mThemeManager.getIconState().getThemeCode(),
+-                mThemeManager.getIconState().isCircle());
++                mThemeManager.getIconState().isCircle())
++                .withAdditionalValues(HomeLook.ICON_STATE);
+     }
+ 
+     private Map<String, ThemeData> getThemedIconMap() {

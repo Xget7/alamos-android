@@ -1,0 +1,68 @@
+diff --git a/services/core/java/com/android/server/wm/AccessibilityController.java b/services/core/java/com/android/server/wm/AccessibilityController.java
+index 7065d3d..8ad7ea3 100644
+--- a/services/core/java/com/android/server/wm/AccessibilityController.java
++++ b/services/core/java/com/android/server/wm/AccessibilityController.java
+@@ -1147,6 +1147,9 @@ final class AccessibilityController {
+ 
+         private static final boolean DEBUG = false;
+ 
++        // How many times a computation that found no window asks to run again.
++        private static final int MAX_EMPTY_RETRIES = 20;
++
+         private final AccessibilityController mAccessibilityController;
+ 
+         private final WindowManagerService mService;
+@@ -1163,6 +1166,8 @@ final class AccessibilityController {
+ 
+         // Set to true if initializing window population complete.
+         private boolean mInitialized;
++        // Number of follow-up computations asked for because the last one found no window.
++        private int mEmptyRetries;
+         private final AccessibilityWindowsPopulator mA11yWindowsPopulator;
+ 
+         WindowsForAccessibilityObserver(AccessibilityController accessibilityController,
+@@ -1202,6 +1207,17 @@ final class AccessibilityController {
+             }
+         }
+ 
++        /**
++         * Asks for the same computation again after the recurring interval, while the retry
++         * budget of this streak lasts. A display that cannot report its windows yet, or has none,
++         * gets a bounded set of retries, so it does not post messages forever.
++         */
++        private void requestComputeLater() {
++            if (mEmptyRetries++ < MAX_EMPTY_RETRIES) {
++                scheduleComputeChangedWindows();
++            }
++        }
++
+         /**
+          * Check if windows have changed, and send them to the accessibility subsystem if they have.
+          *
+@@ -1253,6 +1269,10 @@ final class AccessibilityController {
+                     if (DEBUG) {
+                         Slog.d(LOG_TAG, "top focused window is null, compute it again later");
+                     }
++                    // Nothing asks again when the focus arrives, so the windows of this display
++                    // would keep their last content until another window changes. Ask for the
++                    // same computation instead of dropping it.
++                    requestComputeLater();
+                     return;
+                 }
+ 
+@@ -1272,6 +1292,15 @@ final class AccessibilityController {
+             mCallback.onAccessibilityWindowsChanged(forceSend, topFocusedDisplayId,
+                     topFocusedWindowToken, screenSize, visibleWindows);
+ 
++            // A task switch can hide every window of the display for a moment, and the window that
++            // replaces them does not ask for a new computation. Send the empty list, then ask
++            // again a few times so the display does not keep it.
++            if (visibleWindows.isEmpty()) {
++                requestComputeLater();
++            } else {
++                mEmptyRetries = 0;
++            }
++
+             // Recycle the windows as we do not need them.
+             for (final AccessibilityWindowsPopulator.AccessibilityWindow window : visibleWindows) {
+                 window.getWindowInfo().recycle();

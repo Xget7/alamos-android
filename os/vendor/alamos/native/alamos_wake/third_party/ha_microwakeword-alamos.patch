@@ -1,0 +1,63 @@
+--- a/MicroWakeWordEngine.cpp
++++ b/MicroWakeWordEngine.cpp
+@@ -240,15 +240,18 @@ bool MicroWakeWordEngine::processFeatureFrame(const int8_t* features) {
+     }
+     recentProbabilities_[lastNIndex_] = probability;
+ 
+-    // Only increment ignore windows when below cutoff (cool-off from previous detection)
++    // Startup warms the frontend. After a hit, require a full low-score window to release.
+     if (probability < probabilityCutoff_) {
+         ignoreWindows_ = std::min(ignoreWindows_ + 1, 0);
++        if (releaseWindowsRemaining_ > 0) --releaseWindowsRemaining_;
++    } else if (releaseWindowsRemaining_ > 0) {
++        releaseWindowsRemaining_ = slidingWindowSize_;
+     }
+ 
+     // Check for detection
+     if (checkDetection()) {
+         LOGI(LOG_TAG, "Wake word detected");
+-        resetDetectionState();
++        releaseWindowsRemaining_ = slidingWindowSize_;
+         return true;
+     }
+ 
+@@ -257,7 +260,7 @@ bool MicroWakeWordEngine::processFeatureFrame(const int8_t* features) {
+ 
+ bool MicroWakeWordEngine::checkDetection() const {
+     // Don't detect during ignore window (cool-off period)
+-    if (ignoreWindows_ < 0) return false;
++    if (ignoreWindows_ < 0 || releaseWindowsRemaining_ > 0) return false;
+ 
+     // Compute sum of recent probabilities (matching ESPHome's determine_detected)
+     uint32_t sum = 0;
+@@ -277,6 +280,7 @@ void MicroWakeWordEngine::resetDetectionState() {
+ 
+ void MicroWakeWordEngine::reset() {
+     resetDetectionState();
++    releaseWindowsRemaining_ = 0;
+     currentStrideStep_ = 0;
+     frontend_.reset();
+ }
+--- a/MicroWakeWordEngine.h
++++ b/MicroWakeWordEngine.h
+@@ -57,6 +57,12 @@ public:
+      */
+     [[nodiscard]] bool processAudio(const int16_t* samples, size_t numSamples);
+ 
++    /**
++     * Feature frames the engine must process after construction or reset() before it can
++     * report a detection.
++     */
++    [[nodiscard]] int warmUpFeatureFrames() const { return MIN_SLICES_BEFORE_DETECTION * stride_; }
++
+     /**
+      * Reset all internal state (frontend, feature buffer, detection state).
+      */
+@@ -106,6 +112,7 @@ private:
+     std::vector<uint8_t> recentProbabilities_;
+     int lastNIndex_ = 0;
+     int ignoreWindows_ = 0;
++    int releaseWindowsRemaining_ = 0;
+ 
+     bool initialized_ = false;
+ };

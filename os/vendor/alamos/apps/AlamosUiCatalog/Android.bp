@@ -1,0 +1,15 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+android_app {
+    name: "AlamosUiCatalog",
+    srcs: ["src/**/*.kt"],
+    manifest: "AndroidManifest.xml",
+    sdk_version: "current",
+    static_libs: [
+        "alamos_screen",
+        "alamos_keyboard",
+        "alamos_system_bar",
+    ],
+}

@@ -1,0 +1,13 @@
+{"v":1,"task":"Attach each receipt of the trip to its Mercury transaction and mark it expensed","steps":[
+ {"do":"open","id":"bank","app":"app.alamos.expense.mercury","screen":"bank","after":[],"purpose":"Show the transactions of the week"},
+ {"do":"open","id":"gallery","app":"app.alamos.expense.photos","screen":"gallery","after":[],"purpose":"Show the receipt pictures"},
+ {"do":"read_rows","id":"rows","screen":"bank","after":[],"purpose":"Read the amount and the day of each transaction"},
+ {"do":"read_images","id":"receipts","screen":"gallery","after":[],"purpose":"Read the total and the day of each receipt"},
+ {"do":"match","id":"pairs","rows":"rows","images":"receipts","after":[],"purpose":"Pair each receipt with its transaction"},
+ {"do":"each_match","id":"loop","pairs":"pairs","screen":"bank","after":[],"purpose":"Do the next steps for each pair"},
+ {"do":"tap_row","id":"detail","goal":{"shown":"ATTACH RECEIPT","as":"btn","in":"No receipt"},"class":"read","screen":"bank","after":[],"purpose":"Open the transaction of the pair"},
+ {"do":"tap","id":"picker","at":"ATTACH RECEIPT","goal":{"shown":"Select a receipt"},"class":"read","screen":"bank","after":[],"purpose":"Open the receipt picker"},
+ {"do":"tap_image","id":"attach","goal":{"gone":"Select a receipt"},"class":"reversible","screen":"bank","after":[],"purpose":"Attach the receipt of the pair"},
+ {"do":"tap","id":"expense","at":"MARK EXPENSED","goal":{"gone":"MARK EXPENSED"},"class":"reversible","screen":"bank","after":[],"purpose":"Mark the transaction as expensed"},
+ {"do":"tap","id":"list","at":"BACK","goal":{"shown":"SUBMIT REPORT","as":"btn","in":"Business checking"},"class":"read","screen":"bank","after":[],"purpose":"Go back to the transaction list"}
+]}

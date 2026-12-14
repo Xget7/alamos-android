@@ -1,0 +1,8 @@
+--- a/lineage_cepheus.mk
++++ b/lineage_cepheus.mk
+@@ -29,3 +29,5 @@
+ 
+ PRODUCT_SYSTEM_PROPERTIES += \
+     persist.sys.alamos.system_bar=false
++
++$(call inherit-product, vendor/gapps/arm64/arm64-vendor.mk)

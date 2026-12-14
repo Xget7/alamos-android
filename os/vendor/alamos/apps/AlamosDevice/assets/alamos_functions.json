@@ -1,0 +1,103 @@
+{
+  "standard": 1,
+  "functions": [
+    {
+      "id": "getDeviceState",
+      "class": "read",
+      "for": "com.android.settings",
+      "does": "Reads the radio, display, sound and battery state of the Settings app.",
+      "returns": "The state as JSON with wifi, bluetooth, brightness, autoBrightness, doNotDisturb, ringer, mediaVolume, ringVolume, alarmVolume, darkTheme, autoRotate, battery and charging."
+    },
+    {
+      "id": "setWifiOn",
+      "class": "reversible",
+      "for": "com.android.settings",
+      "does": "Turns Wi-Fi on or off in the Settings app.",
+      "params": [
+        {"name": "on", "format": "bool", "required": true, "does": "The new state of Wi-Fi."}
+      ],
+      "returns": "The Wi-Fi state as JSON with wifi."
+    },
+    {
+      "id": "setBluetoothOn",
+      "class": "reversible",
+      "for": "com.android.settings",
+      "does": "Turns Bluetooth on or off in the Settings app.",
+      "params": [
+        {"name": "on", "format": "bool", "required": true, "does": "The new state of Bluetooth."}
+      ],
+      "returns": "The Bluetooth state as JSON with bluetooth."
+    },
+    {
+      "id": "setFlashlightOn",
+      "class": "reversible",
+      "for": "com.android.settings",
+      "does": "Turns the flashlight on or off from the Settings app.",
+      "params": [
+        {"name": "on", "format": "bool", "required": true, "does": "The new state of the flashlight."}
+      ],
+      "returns": "The flashlight state as JSON with flashlight."
+    },
+    {
+      "id": "setBrightness",
+      "class": "reversible",
+      "for": "com.android.settings",
+      "does": "Sets the screen brightness in the Settings app and turns automatic brightness off.",
+      "params": [
+        {"name": "percent", "format": "int", "required": true, "does": "The brightness in percent, from 0 to 100."}
+      ],
+      "returns": "The display state as JSON with brightness and autoBrightness."
+    },
+    {
+      "id": "setDoNotDisturbOn",
+      "class": "reversible",
+      "for": "com.android.settings",
+      "does": "Turns Do Not Disturb on or off in the Settings app.",
+      "params": [
+        {"name": "on", "format": "bool", "required": true, "does": "The new state of Do Not Disturb."}
+      ],
+      "returns": "The Do Not Disturb state as JSON with doNotDisturb."
+    },
+    {
+      "id": "setVolume",
+      "class": "reversible",
+      "for": "com.android.settings",
+      "does": "Sets the volume of one audio stream in the Settings app.",
+      "params": [
+        {"name": "stream", "format": "choice", "choices": ["media", "ring", "alarm", "call"], "required": true, "does": "The audio stream to change."},
+        {"name": "percent", "format": "int", "required": true, "does": "The volume in percent, from 0 to 100."}
+      ],
+      "returns": "The volume state as JSON with stream and percent."
+    },
+    {
+      "id": "setRingerMode",
+      "class": "reversible",
+      "for": "com.android.settings",
+      "does": "Sets the ringer mode of the Settings app to normal, vibrate or silent.",
+      "params": [
+        {"name": "mode", "format": "choice", "choices": ["normal", "vibrate", "silent"], "required": true, "does": "The ringer mode to set."}
+      ],
+      "returns": "The ringer state as JSON with ringer."
+    },
+    {
+      "id": "setDarkThemeOn",
+      "class": "reversible",
+      "for": "com.android.settings",
+      "does": "Turns the dark theme on or off in the Settings app.",
+      "params": [
+        {"name": "on", "format": "bool", "required": true, "does": "The new state of the dark theme."}
+      ],
+      "returns": "The theme state as JSON with darkTheme."
+    },
+    {
+      "id": "setAutoRotateOn",
+      "class": "reversible",
+      "for": "com.android.settings",
+      "does": "Turns automatic screen rotation on or off in the Settings app.",
+      "params": [
+        {"name": "on", "format": "bool", "required": true, "does": "The new state of automatic rotation."}
+      ],
+      "returns": "The rotation state as JSON with autoRotate."
+    }
+  ]
+}

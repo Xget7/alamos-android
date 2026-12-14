@@ -1,0 +1,93 @@
+diff --git a/services/companion/java/com/android/server/companion/virtual/computercontrol/ComputerControlSessionImpl.java b/services/companion/java/com/android/server/companion/virtual/computercontrol/ComputerControlSessionImpl.java
+--- a/services/companion/java/com/android/server/companion/virtual/computercontrol/ComputerControlSessionImpl.java
++++ b/services/companion/java/com/android/server/companion/virtual/computercontrol/ComputerControlSessionImpl.java
+@@ -190,8 +190,8 @@
+     private final String mReferenceDisplayAddress;
+     private final VirtualTouchscreen mVirtualTouchscreen;
+     private final VirtualDpad mVirtualDpad;
+-    private final ComputerControlAudioCapture mAudioCapture;
+-    private final ComputerControlAudioInjector mAudioInjector;
++    @Nullable private final ComputerControlAudioCapture mAudioCapture;
++    @Nullable private final ComputerControlAudioInjector mAudioInjector;
+ 
+     @Override
+     protected void dump(@NonNull FileDescriptor fd, @NonNull PrintWriter fout,
+@@ -448,6 +448,9 @@
+         // creating the session.
+         mAllowlistedPackages.addAll(request.params().getTargetPackageNames());
+ 
++        // A dedicated voice call uses the app's existing microphone permission on the phone.
++        // Normal sessions retain the isolated audio streams.
++        final boolean phoneAudio = usePhoneAudioForCall();
+         final VirtualDeviceParams.Builder virtualDeviceParamsBuilder =
+                 new VirtualDeviceParams.Builder()
+                     .setName(getName())
+@@ -455,7 +458,8 @@
+                     .setDevicePolicy(POLICY_TYPE_BLOCKED_ACTIVITY, DEVICE_POLICY_CUSTOM)
+                     .setDevicePolicy(POLICY_TYPE_DEFAULT_DEVICE_CAMERA_ACCESS,
+                             DEVICE_POLICY_CUSTOM)
+-                    .setDevicePolicy(POLICY_TYPE_AUDIO, DEVICE_POLICY_CUSTOM);
++                    .setDevicePolicy(POLICY_TYPE_AUDIO, phoneAudio
++                            ? VirtualDeviceParams.DEVICE_POLICY_DEFAULT : DEVICE_POLICY_CUSTOM);
+         final VirtualDeviceParams virtualDeviceParams = virtualDeviceParamsBuilder.build();
+ 
+         final VirtualDisplayConfig virtualDisplayConfig = createSessionDisplayConfig(
+@@ -511,13 +515,17 @@
+                             .build();
+             mVirtualTouchscreen = mVirtualDevice.createVirtualTouchscreen(virtualTouchscreenConfig);
+ 
+-            // Take control of the audio streams
+-            VirtualAudioDevice virtualAudioDevice = mVirtualDevice.createVirtualAudioDevice(
+-                    mVirtualDisplay, null, null);
+-            mAudioInjector = new ComputerControlAudioInjector(virtualAudioDevice);
+-            mAudioInjector.startAudioInjection();
+-            mAudioCapture = new ComputerControlAudioCapture(virtualAudioDevice);
+-            mAudioCapture.startAudioCapture();
++            if (phoneAudio) {
++                mAudioInjector = null;
++                mAudioCapture = null;
++            } else {
++                VirtualAudioDevice virtualAudioDevice = mVirtualDevice.createVirtualAudioDevice(
++                        mVirtualDisplay, null, null);
++                mAudioInjector = new ComputerControlAudioInjector(virtualAudioDevice);
++                mAudioInjector.startAudioInjection();
++                mAudioCapture = new ComputerControlAudioCapture(virtualAudioDevice);
++                mAudioCapture.startAudioCapture();
++            }
+ 
+             request.appToken().linkToDeath(this, 0);
+             mSessionTimeoutTimer = new PausableTimer(mScheduler, globalSessionTimeoutDurationMs,
+@@ -604,6 +612,22 @@
+     @NonNull
+     String getOwnerPackageName() {
+         return mRequest.ownerPackageName();
++    }
++
++    private boolean usePhoneAudioForCall() {
++        if (!"Alamos WhatsApp voice".equals(getName())
++                || !"app.alamos.agent".equals(getOwnerPackageName())
++                || mRequest.params().getCompanionDeviceId() != null
++                || mRequest.params().getTargetPackageNames().size() != 1
++                || !mRequest.params().getTargetPackageNames().contains("com.whatsapp")) {
++            return false;
++        }
++        final KeyguardManager keyguard = getKeyguardManager();
++        return keyguard != null && !keyguard.isKeyguardLocked()
++                && mAllowlistController.hasDefaultComputerControlAccess(
++                        getOwnerPackageName(), getPackageManager())
++                && getPackageManager().checkPermission(android.Manifest.permission.RECORD_AUDIO,
++                        "com.whatsapp") == PackageManager.PERMISSION_GRANTED;
+     }
+ 
+     boolean isAutomatingPackage(@NonNull String packageName) {
+@@ -1236,8 +1260,8 @@
+         invalidateScreenshotGeneration();
+         cancelOngoingInteractions();
+         mSessionTimeoutTimer.close();
+-        mAudioInjector.stopAudioInjection();
+-        mAudioCapture.stopAudioCapture();
++        if (mAudioInjector != null) mAudioInjector.stopAudioInjection();
++        if (mAudioCapture != null) mAudioCapture.stopAudioCapture();
+         mVirtualDevice.close(); // closes also the VirtualAudioDevice
+         mRequest.appToken().unlinkToDeath(this, 0);
+         makeSessionNotificationCancellable();

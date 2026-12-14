@@ -1,0 +1,9 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+java_library {
+    name: "alamos_app_functions",
+    srcs: ["src/**/*.java"],
+    sdk_version: "current",
+}

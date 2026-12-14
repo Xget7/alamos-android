@@ -1,0 +1,58 @@
+{
+  "mode": 2,
+  "kem_id": 32,
+  "kdf_id": 1,
+  "aead_id": 2,
+  "info": "4f6465206f6e2061204772656369616e2055726e",
+  "skRm": "47f1eee3670dfaaf27c30a83d06ee9f257af174727c17b35328ef730dfc1cd81",
+  "skSm": "98fdf9b9773578a79d4ba82fbe483c74cc2e3b8d9525d148a18969fd79a74876",
+  "skEm": "805b278cabd22c9dbd461bf25771703eda4950ed3ef35b369163097899555356",
+  "pkRm": "3668d659cec6f338f4f8dc6da6733118d2a633f186a3c1415c895111a8eb7c7d",
+  "pkSm": "4a91c3d0893433f5e31a79fc520f885527a1bc60bf2b0c72693dd7f0b2e41a5a",
+  "pkEm": "9e59f4b1fa5c876f684765290c34e51145894cc4f244342b9fb1a4bdfd8bb426",
+  "enc": "9e59f4b1fa5c876f684765290c34e51145894cc4f244342b9fb1a4bdfd8bb426",
+  "shared_secret": "6579475ca739247fad60b7713b0077f1e966e0eaf6f95bff8fa41e446db4b226",
+  "key": "db0218adcafe73ee2e320bd08146d232cedfbd45c7e43d1fae3f1c79dc179b40",
+  "base_nonce": "41da94323642095905a34938",
+  "exporter_secret": "ca56d3b4d84d60bc3cd4a0749adeb578ff9c19c9d49a5848632c23c5c912c5ea",
+  "encryptions": [
+    {
+      "aad": "436f756e742d30",
+      "ct": "10b964283ac2cc0bdc4c85ab617291b446bf3832e9359b2c3a0facc50ea75a3c1afd08aeaacd6041d02eb560ec",
+      "nonce": "41da94323642095905a34938",
+      "pt": "4265617574792069732074727574682c20747275746820626561757479",
+      "seq": 0
+    },
+    {
+      "aad": "436f756e742d31",
+      "ct": "83b24287a5ac672289ccebf5ec303d3c0a85bc60bb7a748014d85179b51c7552ca93a70817ee3140442f92e23b",
+      "nonce": "41da94323642095905a34939",
+      "pt": "4265617574792069732074727574682c20747275746820626561757479",
+      "seq": 1
+    },
+    {
+      "aad": "436f756e742d323536",
+      "ct": "16bc024eb0af9037260c822d45fa786e3c259aab1b7a4a196a72c3e794e78446440ba42b531da44d3d36d0a042",
+      "nonce": "41da94323642095905a34838",
+      "pt": "4265617574792069732074727574682c20747275746820626561757479",
+      "seq": 256
+    }
+  ],
+  "exports": [
+    {
+      "exporter_context": "",
+      "L": 32,
+      "exported_value": "8890c5615e5d6b0e1b212e26d80a7e8c0d03e796377f09e9377aa0497ccf89c9"
+    },
+    {
+      "exporter_context": "00",
+      "L": 32,
+      "exported_value": "51f60f1d4505688a1aca99c9b789e44f38a5bfa177a6b4660ff57114bf50c6be"
+    },
+    {
+      "exporter_context": "54657374436f6e74657874",
+      "L": 32,
+      "exported_value": "25f7c731201fe73978b5c66405f17de3e59b7f1c4bbe21e9ff57541d152841ac"
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "whisper": {
+    "url": "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small.en/resolve/d9533f69affd85061aee349af7fea5cb2996dbbe",
+    "files": [
+      {
+        "name": "small.en-decoder.int8.onnx",
+        "bytes": 262223042,
+        "sha256": "710ccf890e10f3faa15f51ec346081a2723c9f3adb6e4da81c6573a5a6f877fb"
+      },
+      {
+        "name": "small.en-encoder.int8.onnx",
+        "bytes": 112442483,
+        "sha256": "8bdac288f369aa94ee2194059238c465ed82ea9d47ee8fa4a8c0a891873e462f"
+      },
+      {
+        "name": "small.en-tokens.txt",
+        "bytes": 835554,
+        "sha256": "306cd27f03c1a714eca7108e03d66b7dc042abe8c258b44c199a7ed9838dd930"
+      }
+    ]
+  },
+  "parakeet-ctc": {
+    "url": "https://huggingface.co/VocaHQ/sherpa-onnx-nemo-parakeet-tdt-ctc-110m-en-int8/resolve/43869f73831659dd8b0ccee617ee42474b7aa974",
+    "files": [
+      {
+        "name": "model.int8.onnx",
+        "bytes": 131652171,
+        "sha256": "9177a9146cf32ee0cc8152276ef95116f312018d316be37ccf57f7efea81fc1a"
+      },
+      {
+        "name": "tokens.txt",
+        "bytes": 9953,
+        "sha256": "450e56bd2f036fe5b6aa821865838cc5aa9d8b0106134ce9a9ba0664abe6cd10"
+      }
+    ]
+  },
+  "parakeet-tdt": {
+    "url": "https://huggingface.co/akm9191/sherpa-onnx-parakeet-tdt-110m-int8/resolve/c15c8bf5d4d9b189fb45b423b285a2dffae39064",
+    "files": [
+      {
+        "name": "decoder.int8.onnx",
+        "bytes": 3955863,
+        "sha256": "f7c331c5504c2e593c76ed22b728e3f554af6c4a383dde862e719ced08b1da19"
+      },
+      {
+        "name": "encoder.int8.onnx",
+        "bytes": 131113202,
+        "sha256": "0f35509ddeb9b39002fb077d979a9fe74f06eb0bc4dd5c34f512f82e5111d657"
+      },
+      {
+        "name": "joiner.int8.onnx",
+        "bytes": 1411403,
+        "sha256": "bf7dff69e9f2cdbe9943d70da358f38b361c115ba0105bae7e908e0d6ec782f6"
+      },
+      {
+        "name": "tokens.txt",
+        "bytes": 9953,
+        "sha256": "450e56bd2f036fe5b6aa821865838cc5aa9d8b0106134ce9a9ba0664abe6cd10"
+      }
+    ]
+  },
+  "moonshine": {
+    "url": "https://download.moonshine.ai/model/medium-streaming-en/quantized_26_11_02",
+    "files": [
+      {
+        "name": "adapter.ort",
+        "bytes": 3651256,
+        "sha256": "cbc25da09b781d3c7e4519fe7e7869d47caa6659e73b7d6f3dcc00613a5947af"
+      },
+      {
+        "name": "cross_kv.ort",
+        "bytes": 11643720,
+        "sha256": "5a93856515ee2ba577ab968f1238a55b84e6d4cc55b005f7d82d618d7b2db0fc"
+      },
+      {
+        "name": "decoder_kv.ort",
+        "bytes": 147137432,
+        "sha256": "83916c35fe11999ab1034cbc840602268b4f054282d4d7e0376ff2e55dcd4810"
+      },
+      {
+        "name": "encoder.ort",
+        "bytes": 94705336,
+        "sha256": "29ceb7c83876b44a2c47200f5f864c602e4a91d80fd8a09b17246b5b64f2341d"
+      },
+      {
+        "name": "frontend.model.ort",
+        "bytes": 28768,
+        "sha256": "70d3b8de94e3b8e3b81b0fbb019e32a67d3eb40a174292e0db2e3536bdd833ba"
+      },
+      {
+        "name": "frontend.weights.ort",
+        "bytes": 11889512,
+        "sha256": "627934b415c8db6f275a14e59ff419436b27279e00bbc8ea30a274973dfc6dec"
+      },
+      {
+        "name": "streaming_config.json",
+        "bytes": 513,
+        "sha256": "28e83b7a28e91472692a035e0dae3116422ae43aeb2bef5ed822c44ce89b88af"
+      },
+      {
+        "name": "tokenizer.bin",
+        "bytes": 249974,
+        "sha256": "6884b35fd6377d4c4d32336a0bc152f36b64d1e45b6503683cdc238250a8472d"
+      }
+    ]
+  }
+}

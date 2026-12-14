@@ -1,0 +1,4 @@
+<resources>
+    <string name="bar_expand">Show AlamOS controls</string>
+    <string name="bar_collapse">Hide AlamOS controls</string>
+</resources>

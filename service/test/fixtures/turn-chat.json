@@ -1,0 +1,21 @@
+{
+  "requestId": "TURN:00000000-0000-4000-8000-000000000001",
+  "sessionId": "ses_00000000-0000-4000-8000-000000000002",
+  "stream": true,
+  "messages": [
+    {
+      "role": "user",
+      "content": "What can you do on this phone?"
+    }
+  ],
+  "context": {
+    "inputSource": "chat",
+    "locale": "en-US",
+    "timeZone": "America/Argentina/Buenos_Aires",
+    "localTime": "2026-12-09T10:15:00-03:00",
+    "foregroundApp": null,
+    "deviceState": "battery 81%, charging no, Wi-Fi on, mobile data off, do not disturb off",
+    "notifications": "none",
+    "screen": ""
+  }
+}

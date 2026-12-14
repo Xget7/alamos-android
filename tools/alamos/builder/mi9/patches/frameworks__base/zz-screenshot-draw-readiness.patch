@@ -1,0 +1,844 @@
+diff --git a/core/java/android/companion/virtual/computercontrol/ComputerControlSession.java b/core/java/android/companion/virtual/computercontrol/ComputerControlSession.java
+index 35695f3..f20e8bb 100644
+--- a/core/java/android/companion/virtual/computercontrol/ComputerControlSession.java
++++ b/core/java/android/companion/virtual/computercontrol/ComputerControlSession.java
+@@ -34,11 +34,13 @@ import android.hardware.display.DisplayManagerGlobal;
+ import android.media.Image;
+ import android.media.ImageReader;
+ import android.os.Binder;
++import android.os.Bundle;
+ import android.os.CancellationSignal;
+ import android.os.Handler;
+ import android.os.HandlerThread;
+ import android.os.OutcomeReceiver;
+ import android.os.RemoteException;
++import android.os.ResultReceiver;
+ import android.os.Trace;
+ import android.util.Log;
+ import android.util.Size;
+@@ -65,6 +67,7 @@ import java.util.Objects;
+ import java.util.concurrent.CompletableFuture;
+ import java.util.concurrent.Executor;
+ import java.util.concurrent.atomic.AtomicBoolean;
++import java.util.concurrent.atomic.AtomicLong;
+ import java.util.concurrent.atomic.AtomicReference;
+ import java.util.function.Consumer;
+ 
+@@ -277,6 +280,8 @@ public final class ComputerControlSession implements AutoCloseable {
+     @GuardedBy("mImageReaderLock")
+     @Nullable
+     private Runnable mScreenshotTimeoutRunnable;
++    @GuardedBy("mImageReaderLock")
++    private long mLastScreenshotWaitId;
+ 
+     @GuardedBy("mLifecycle")
+     private final LifecycleStateTracker mLifecycle = new LifecycleStateTracker();
+@@ -556,17 +561,42 @@ public final class ComputerControlSession implements AutoCloseable {
+             try (var image = mImageReader.acquireLatestImage()) {
+                 // Flush the image queue.
+             }
++            callback.waitId.set(++mLastScreenshotWaitId);
+         }
+ 
++        final ResultReceiver drawReady = new ResultReceiver(mHandler) {
++            @Override
++            protected void onReceiveResult(int generation, Bundle ignored) {
++                if (generation <= 0) {
++                    onScreenshotError(callback, generation < 0 ? ScreenshotException.ERROR_TIMEOUT
++                            : ScreenshotException.ERROR_PROHIBITED, "Previous draw unavailable");
++                    return;
++                }
++                synchronized (mImageReaderLock) {
++                    if (mOneShotPendingScreenshotCallback != callback || mImageReader == null) {
++                        return;
++                    }
++                    // Discard all frames produced before this new draw was authorized.
++                    final Image old = callback.pendingImage.getAndSet(null);
++                    if (old != null) old.close();
++                    try (Image ignoredImage = mImageReader.acquireLatestImage()) {}
++                }
++                startScreenshot(callback, null, generation);
++            }
++        };
++        startScreenshot(callback, drawReady, 0);
++    }
++
++    private void startScreenshot(ScreenshotCallbackRecord callback,
++            @Nullable ResultReceiver drawReady, int expectedGeneration) {
+         try {
+-            // This remote call will trigger a new frame to be drawn, which will in turn trigger
+-            // onImageAvailable(). We assume that the next image that becomes available was the
+-            // result of this request.
+-            if (!mSession.requestScreenshot()) {
++            final int result = mSession.requestScreenshotWhenReady(drawReady, expectedGeneration,
++                    drawReady == null ? 0 : callback.waitId.get());
++            if (result == IComputerControlSession.SCREENSHOT_WAITING) return;
++            if (result != IComputerControlSession.SCREENSHOT_STARTED) {
+                 onScreenshotError(callback, ScreenshotException.ERROR_INTERNAL, "Server error");
+                 return;
+             }
+-
+         } catch (RemoteException e) {
+             onScreenshotError(callback, ScreenshotException.ERROR_REMOTE, "Remote exception");
+             return;
+@@ -900,6 +930,10 @@ public final class ComputerControlSession implements AutoCloseable {
+                 mImageReader.close();
+                 mImageReader = null;
+             }
++            if (mOneShotPendingScreenshotCallback != null) {
++                onScreenshotError(mOneShotPendingScreenshotCallback,
++                        ScreenshotException.ERROR_PROHIBITED, "Session closed");
++            }
+         }
+     }
+ 
+@@ -910,7 +944,8 @@ public final class ComputerControlSession implements AutoCloseable {
+             OutcomeReceiver<Image, ScreenshotException> receiver,
+             @Nullable CancellationSignal cancellationSignal,
+             AtomicBoolean isRequestSuccess,
+-            AtomicReference<Image> pendingImage) {
++            AtomicReference<Image> pendingImage,
++            AtomicLong waitId) {
+ 
+         ScreenshotCallbackRecord(
+                 String traceTrack,
+@@ -918,7 +953,7 @@ public final class ComputerControlSession implements AutoCloseable {
+                 OutcomeReceiver<Image, ScreenshotException> receiver,
+                 @Nullable CancellationSignal cancellationSignal) {
+             this(traceTrack, executor, receiver, cancellationSignal, new AtomicBoolean(),
+-                    new AtomicReference<>());
++                    new AtomicReference<>(), new AtomicLong());
+         }
+ 
+         ScreenshotCallbackRecord {
+@@ -964,11 +999,14 @@ public final class ComputerControlSession implements AutoCloseable {
+                 return;
+             }
+             final var pendingImage = callback.pendingImage.getAndSet(null);
+-            if (pendingImage != null) {
+-                // There is a pending image that is waiting for the request success result.
+-                // Use that image and ignore the error.
+-                fireScreenshotCallback(it -> it.onResult(pendingImage));
+-                return;
++            if (pendingImage != null) pendingImage.close();
++            final long waitId = callback.waitId.get();
++            if (waitId != 0 && !callback.isRequestSuccess.get()) {
++                try {
++                    mSession.cancelScreenshotWait(waitId);
++                } catch (RemoteException e) {
++                    Log.w(TAG, "Cannot release the screenshot draw wait", e);
++                }
+             }
+             Log.d(TAG, "onScreenshotError: code=" + error + ": " + message);
+             fireScreenshotCallback(it -> it.onError(new ScreenshotException(error)));
+diff --git a/core/java/android/companion/virtual/computercontrol/IComputerControlSession.aidl b/core/java/android/companion/virtual/computercontrol/IComputerControlSession.aidl
+index baed11a..f2c90e8 100644
+--- a/core/java/android/companion/virtual/computercontrol/IComputerControlSession.aidl
++++ b/core/java/android/companion/virtual/computercontrol/IComputerControlSession.aidl
+@@ -19,6 +19,7 @@ package android.companion.virtual.computercontrol;
+ import android.app.PendingIntent;
+ import android.companion.virtual.computercontrol.IComputerControlLifecycleCallback;
+ import android.companion.virtual.computercontrol.IInteractiveMirror;
++import android.os.ResultReceiver;
+ import android.view.Surface;
+ import android.view.SurfaceControl;
+ import com.android.internal.os.IResultReceiver;
+@@ -112,4 +113,16 @@ interface IComputerControlSession {
+ 
+     /** Closes this session. */
+     void close();
++
++    const int SCREENSHOT_REJECTED = 0;
++    const int SCREENSHOT_STARTED = 1;
++    const int SCREENSHOT_WAITING = 2;
++
++    // The receiver gets a positive screen generation after the previous draw commits.
++    // Zero means the screen changed, and -1 means the draw wait timed out.
++    // Use the generation for one fresh admission. No image is authorized by the callback.
++    int requestScreenshotWhenReady(in @nullable ResultReceiver drawReady, int expectedGeneration,
++            long waitId);
++
++    void cancelScreenshotWait(long waitId);
+ }
+diff --git a/core/tests/coretests/src/android/companion/virtual/computercontrol/ComputerControlSessionTest.java b/core/tests/coretests/src/android/companion/virtual/computercontrol/ComputerControlSessionTest.java
+index dbb9cfd..589987e 100644
+--- a/core/tests/coretests/src/android/companion/virtual/computercontrol/ComputerControlSessionTest.java
++++ b/core/tests/coretests/src/android/companion/virtual/computercontrol/ComputerControlSessionTest.java
+@@ -22,6 +22,7 @@ import static com.google.common.truth.Truth.assertThat;
+ 
+ import static org.mockito.ArgumentMatchers.any;
+ import static org.mockito.ArgumentMatchers.anyInt;
++import static org.mockito.ArgumentMatchers.anyLong;
+ import static org.mockito.ArgumentMatchers.eq;
+ import static org.mockito.ArgumentMatchers.notNull;
+ import static org.mockito.Mockito.clearInvocations;
+@@ -42,6 +43,7 @@ import android.media.Image;
+ import android.os.CancellationSignal;
+ import android.os.OutcomeReceiver;
+ import android.os.RemoteException;
++import android.os.ResultReceiver;
+ import android.os.SystemClock;
+ import android.util.Size;
+ import android.view.DisplayInfo;
+@@ -470,10 +472,11 @@ public class ComputerControlSessionTest {
+         var callback = Mockito.mock(ScreenshotCallback.class);
+         mLifecycle.onActive();
+ 
+-        when(mMockSession.requestScreenshot()).thenReturn(true);
++        when(mMockSession.requestScreenshotWhenReady(any(), eq(0), anyLong()))
++                .thenReturn(IComputerControlSession.SCREENSHOT_STARTED);
+         mSession.requestScreenshot(mExecutor, callback, null);
+ 
+-        verify(mMockSession).requestScreenshot();
++        verify(mMockSession).requestScreenshotWhenReady(any(), eq(0), anyLong());
+         verify(mMockSession, never()).notifyScreenshotResult();
+         verify(callback, never()).onError(any());
+     }
+@@ -483,10 +486,11 @@ public class ComputerControlSessionTest {
+         var callback = Mockito.mock(ScreenshotCallback.class);
+         mLifecycle.onBlocked(ComputerControlSession.BLOCK_REASON_UNKNOWN, "ABC");
+ 
+-        when(mMockSession.requestScreenshot()).thenReturn(true);
++        when(mMockSession.requestScreenshotWhenReady(any(), eq(0), anyLong()))
++                .thenReturn(IComputerControlSession.SCREENSHOT_STARTED);
+         mSession.requestScreenshot(mExecutor, callback, null);
+ 
+-        verify(mMockSession).requestScreenshot();
++        verify(mMockSession).requestScreenshotWhenReady(any(), eq(0), anyLong());
+         verify(mMockSession, never()).notifyScreenshotResult();
+         verify(callback, never()).onError(any());
+     }
+@@ -497,10 +501,11 @@ public class ComputerControlSessionTest {
+         mSession.close();
+         mLifecycle.onClosed(ComputerControlSession.CLOSE_REASON_CALLER_INITIATED);
+ 
+-        when(mMockSession.requestScreenshot()).thenReturn(true);
++        when(mMockSession.requestScreenshotWhenReady(any(), eq(0), anyLong()))
++                .thenReturn(IComputerControlSession.SCREENSHOT_STARTED);
+         mSession.requestScreenshot(mExecutor, callback, null);
+ 
+-        verify(mMockSession, never()).requestScreenshot();
++        verify(mMockSession, never()).requestScreenshotWhenReady(any(), eq(0), anyLong());
+         verify(mMockSession, never()).notifyScreenshotResult();
+         verify(callback).onError(withCode(ScreenshotException.ERROR_PROHIBITED));
+     }
+@@ -508,12 +513,13 @@ public class ComputerControlSessionTest {
+     @Test
+     public void requestScreenshot_remoteRequestFails_fails() throws RemoteException {
+         mLifecycle.onActive();
+-        when(mMockSession.requestScreenshot()).thenReturn(false);
++        when(mMockSession.requestScreenshotWhenReady(any(), eq(0), anyLong()))
++                .thenReturn(IComputerControlSession.SCREENSHOT_REJECTED);
+ 
+         var callback = Mockito.mock(ScreenshotCallback.class);
+         mSession.requestScreenshot(mExecutor, callback, null);
+ 
+-        verify(mMockSession).requestScreenshot();
++        verify(mMockSession).requestScreenshotWhenReady(any(), eq(0), anyLong());
+         verify(mMockSession, never()).notifyScreenshotResult();
+         verify(callback).onError(withCode(ScreenshotException.ERROR_INTERNAL));
+     }
+@@ -521,12 +527,13 @@ public class ComputerControlSessionTest {
+     @Test
+     public void requestScreenshot_remoteRequestSucceeds_callbackPending() throws RemoteException {
+         mLifecycle.onActive();
+-        when(mMockSession.requestScreenshot()).thenReturn(true);
++        when(mMockSession.requestScreenshotWhenReady(any(), eq(0), anyLong()))
++                .thenReturn(IComputerControlSession.SCREENSHOT_STARTED);
+ 
+         var callback = Mockito.mock(ScreenshotCallback.class);
+         mSession.requestScreenshot(mExecutor, callback, null);
+ 
+-        verify(mMockSession).requestScreenshot();
++        verify(mMockSession).requestScreenshotWhenReady(any(), eq(0), anyLong());
+         verify(mMockSession, never()).notifyScreenshotResult();
+         verifyNoInteractions(callback);
+     }
+@@ -534,7 +541,8 @@ public class ComputerControlSessionTest {
+     @Test
+     public void requestScreenshot_concurrentRequests_fails() throws RemoteException {
+         mLifecycle.onActive();
+-        when(mMockSession.requestScreenshot()).thenReturn(true);
++        when(mMockSession.requestScreenshotWhenReady(any(), eq(0), anyLong()))
++                .thenReturn(IComputerControlSession.SCREENSHOT_STARTED);
+ 
+         var callback1 = Mockito.mock(ScreenshotCallback.class);
+         mSession.requestScreenshot(mExecutor, callback1, null);
+@@ -544,14 +552,66 @@ public class ComputerControlSessionTest {
+ 
+         verifyNoInteractions(callback1);
+         verify(callback2).onError(withCode(ScreenshotException.ERROR_DUPLICATE_REQUEST));
+-        verify(mMockSession, times(1)).requestScreenshot();
++        verify(mMockSession, times(1)).requestScreenshotWhenReady(any(), eq(0), anyLong());
+         verify(mMockSession, never()).notifyScreenshotResult();
+     }
+ 
++    @Test
++    public void requestScreenshot_deferredDrawRequiresFreshFrame() throws Exception {
++        mLifecycle.onActive();
++        ArgumentCaptor<ResultReceiver> ready = ArgumentCaptor.forClass(ResultReceiver.class);
++        when(mMockSession.requestScreenshotWhenReady(ready.capture(), eq(0), anyLong()))
++                .thenReturn(IComputerControlSession.SCREENSHOT_WAITING);
++        when(mMockSession.requestScreenshotWhenReady(eq(null), eq(7), eq(0L)))
++                .thenReturn(IComputerControlSession.SCREENSHOT_STARTED);
++        var callback = Mockito.mock(ScreenshotCallback.class);
++        mSession.requestScreenshot(mExecutor, callback, null);
++        drawFrame(mSurface);
++        ready.getValue().send(7, null);
++        verify(mMockSession, timeout(500)).requestScreenshotWhenReady(eq(null), eq(7), eq(0L));
++        verify(callback, never()).onResult(any());
++        drawFrame(mSurface);
++        verify(callback, timeout(500)).onResult(notNull());
++        verify(mMockSession).notifyScreenshotResult();
++    }
++
++    @Test
++    public void requestScreenshot_cancelWhileWaitingReleasesOnlyItsServerWait() throws Exception {
++        mLifecycle.onActive();
++        ArgumentCaptor<ResultReceiver> ready = ArgumentCaptor.forClass(ResultReceiver.class);
++        ArgumentCaptor<Long> waits = ArgumentCaptor.forClass(Long.class);
++        Mockito.doReturn(IComputerControlSession.SCREENSHOT_WAITING).when(mMockSession)
++                .requestScreenshotWhenReady(ready.capture(), eq(0), waits.capture());
++        Mockito.doReturn(IComputerControlSession.SCREENSHOT_STARTED).when(mMockSession)
++                .requestScreenshotWhenReady(eq(null), eq(7), eq(0L));
++        var first = Mockito.mock(ScreenshotCallback.class);
++        var canceller = new CancellationSignal();
++        mSession.requestScreenshot(mExecutor, first, canceller);
++        canceller.cancel();
++        verify(first, timeout(500)).onError(withCode(ScreenshotException.ERROR_CANCELED));
++        long firstWait = waits.getAllValues().get(0);
++        verify(mMockSession).cancelScreenshotWait(firstWait);
++
++        var second = Mockito.mock(ScreenshotCallback.class);
++        mSession.requestScreenshot(mExecutor, second, null);
++        long secondWait = waits.getAllValues().get(1);
++        assertThat(secondWait).isGreaterThan(firstWait);
++        ready.getAllValues().get(0).send(7, null);
++        ready.getAllValues().get(1).send(7, null);
++        verify(mMockSession, timeout(500)).requestScreenshotWhenReady(eq(null), eq(7), eq(0L));
++        drawFrame(mSurface);
++        verify(second, timeout(500)).onResult(notNull());
++
++        verify(mMockSession, times(1)).requestScreenshotWhenReady(eq(null), eq(7), eq(0L));
++        verify(mMockSession, never()).cancelScreenshotWait(secondWait);
++        verify(first, never()).onResult(any());
++        verify(second, never()).onError(any());
++    }
++
+     @Test
+     public void requestScreenshot_remoteException_fails() throws RemoteException {
+         mLifecycle.onActive();
+-        when(mMockSession.requestScreenshot()).thenThrow(new RemoteException());
++        when(mMockSession.requestScreenshotWhenReady(any(), eq(0), anyLong())).thenThrow(new RemoteException());
+         var callback = Mockito.mock(ScreenshotCallback.class);
+ 
+         mSession.requestScreenshot(mExecutor, callback, null);
+@@ -563,7 +623,8 @@ public class ComputerControlSessionTest {
+     @Test
+     public void requestScreenshot_imageAvailable_succeeds() throws Exception {
+         mLifecycle.onActive();
+-        when(mMockSession.requestScreenshot()).thenReturn(true);
++        when(mMockSession.requestScreenshotWhenReady(any(), eq(0), anyLong()))
++                .thenReturn(IComputerControlSession.SCREENSHOT_STARTED);
+         var callback = Mockito.mock(ScreenshotCallback.class);
+ 
+         mSession.requestScreenshot(mExecutor, callback, null);
+@@ -578,16 +639,16 @@ public class ComputerControlSessionTest {
+     public void requestScreenshot_remoteRequestRacesImageAvailable_succeeds()
+             throws RemoteException {
+         mLifecycle.onActive();
+-        when(mMockSession.requestScreenshot()).thenAnswer((inv) -> {
++        when(mMockSession.requestScreenshotWhenReady(any(), eq(0), anyLong())).thenAnswer((inv) -> {
+             drawFrame(mSurface);
+             SystemClock.sleep(FRAME_PROCESSING_DELAY_MS);
+-            return true;
++            return IComputerControlSession.SCREENSHOT_STARTED;
+         });
+ 
+         var callback = Mockito.mock(ScreenshotCallback.class);
+         mSession.requestScreenshot(mExecutor, callback, null);
+ 
+-        verify(mMockSession).requestScreenshot();
++        verify(mMockSession).requestScreenshotWhenReady(any(), eq(0), anyLong());
+         verify(mMockSession).notifyScreenshotResult();
+         verify(callback).onResult(notNull());
+     }
+@@ -595,49 +656,49 @@ public class ComputerControlSessionTest {
+     @Test
+     public void requestScreenshot_multipleFramesDrawn_usesLatestImage() throws Exception {
+         mLifecycle.onActive();
+-        when(mMockSession.requestScreenshot()).thenAnswer((inv) -> {
++        when(mMockSession.requestScreenshotWhenReady(any(), eq(0), anyLong())).thenAnswer((inv) -> {
+             // Draw multiple frames before the remote request completes
+             drawFrame(mSurface);
+             SystemClock.sleep(FRAME_PROCESSING_DELAY_MS);
+             drawFrame(mSurface);
+             SystemClock.sleep(FRAME_PROCESSING_DELAY_MS);
+-            return true;
++            return IComputerControlSession.SCREENSHOT_STARTED;
+         });
+ 
+         var callback = Mockito.mock(ScreenshotCallback.class);
+         mSession.requestScreenshot(mExecutor, callback, null);
+ 
+-        verify(mMockSession).requestScreenshot();
++        verify(mMockSession).requestScreenshotWhenReady(any(), eq(0), anyLong());
+         verify(mMockSession).notifyScreenshotResult();
+         verify(callback).onResult(notNull());
+     }
+ 
+     @Test
+-    public void requestScreenshot_failedRemoteRequestRacesImageAvailable_succeeds()
++    public void requestScreenshot_failedRemoteRequestDiscardsPendingImage()
+             throws RemoteException {
+         mLifecycle.onActive();
+         // Set up a situation where the remote request will fail and return false, but the
+         // ImageReader still happens to get a new frame within that time.
+-        when(mMockSession.requestScreenshot()).thenAnswer((inv) -> {
++        when(mMockSession.requestScreenshotWhenReady(any(), eq(0), anyLong())).thenAnswer((inv) -> {
+             drawFrame(mSurface);
+             SystemClock.sleep(FRAME_PROCESSING_DELAY_MS);
+-            return false;
++            return IComputerControlSession.SCREENSHOT_REJECTED;
+         });
+ 
+         var callback = Mockito.mock(ScreenshotCallback.class);
+         mSession.requestScreenshot(mExecutor, callback, null);
+ 
+-        verify(mMockSession).requestScreenshot();
++        verify(mMockSession).requestScreenshotWhenReady(any(), eq(0), anyLong());
+         verify(mMockSession, never()).notifyScreenshotResult();
+-        verify(callback).onResult(notNull());
++        verify(callback).onError(withCode(ScreenshotException.ERROR_INTERNAL));
+     }
+ 
+     @Test
+     public void getScreenshot_returnsImage() throws Exception {
+         mLifecycle.onActive();
+-        when(mMockSession.requestScreenshot()).thenAnswer(invocation -> {
++        when(mMockSession.requestScreenshotWhenReady(any(), eq(0), anyLong())).thenAnswer(invocation -> {
+             drawFrame(mSurface);
+-            return true;
++            return IComputerControlSession.SCREENSHOT_STARTED;
+         });
+ 
+         Image image = mSession.getScreenshot();
+@@ -648,7 +709,8 @@ public class ComputerControlSessionTest {
+     @Test
+     public void getScreenshot_requestReturnsFalse_returnsNull() throws RemoteException {
+         mLifecycle.onActive();
+-        when(mMockSession.requestScreenshot()).thenReturn(false);
++        when(mMockSession.requestScreenshotWhenReady(any(), eq(0), anyLong()))
++                .thenReturn(IComputerControlSession.SCREENSHOT_REJECTED);
+ 
+         Image image = mSession.getScreenshot();
+         assertThat(image).isNull();
+@@ -657,14 +719,15 @@ public class ComputerControlSessionTest {
+     @Test
+     public void requestScreenshot_canBeCancelled() throws RemoteException {
+         mLifecycle.onActive();
+-        when(mMockSession.requestScreenshot()).thenReturn(true);
++        when(mMockSession.requestScreenshotWhenReady(any(), eq(0), anyLong()))
++                .thenReturn(IComputerControlSession.SCREENSHOT_STARTED);
+         var callback = Mockito.mock(ScreenshotCallback.class);
+         var canceller = new CancellationSignal();
+ 
+         mSession.requestScreenshot(mExecutor, callback, canceller);
+         canceller.cancel();
+ 
+-        verify(mMockSession).requestScreenshot();
++        verify(mMockSession).requestScreenshotWhenReady(any(), eq(0), anyLong());
+         verify(callback, timeout(100)).onError(withCode(ScreenshotException.ERROR_CANCELED));
+         verify(mMockSession).notifyScreenshotResult();
+     }
+@@ -672,7 +735,8 @@ public class ComputerControlSessionTest {
+     @Test
+     public void requestScreenshot_afterCancelledRequest_succeeds() throws RemoteException {
+         mLifecycle.onActive();
+-        when(mMockSession.requestScreenshot()).thenReturn(true);
++        when(mMockSession.requestScreenshotWhenReady(any(), eq(0), anyLong()))
++                .thenReturn(IComputerControlSession.SCREENSHOT_STARTED);
+         var callback = Mockito.mock(ScreenshotCallback.class);
+         var canceller = new CancellationSignal();
+ 
+@@ -691,7 +755,8 @@ public class ComputerControlSessionTest {
+     @Test
+     public void requestScreenshot_withCancelledRequest_fails() throws RemoteException {
+         mLifecycle.onActive();
+-        when(mMockSession.requestScreenshot()).thenReturn(true);
++        when(mMockSession.requestScreenshotWhenReady(any(), eq(0), anyLong()))
++                .thenReturn(IComputerControlSession.SCREENSHOT_STARTED);
+         var callback = Mockito.mock(ScreenshotCallback.class);
+         var canceller = new CancellationSignal();
+ 
+@@ -700,7 +765,7 @@ public class ComputerControlSessionTest {
+         mSession.requestScreenshot(mExecutor, callback, canceller);
+         drawFrame(mSurface);
+ 
+-        verify(mMockSession).requestScreenshot();
++        verify(mMockSession).requestScreenshotWhenReady(any(), eq(0), anyLong());
+         verify(mMockSession).notifyScreenshotResult();
+         verify(callback, timeout(100)).onError(withCode(ScreenshotException.ERROR_CANCELED));
+         clearInvocations(callback);
+diff --git a/services/companion/java/com/android/server/companion/virtual/computercontrol/ComputerControlSessionImpl.java b/services/companion/java/com/android/server/companion/virtual/computercontrol/ComputerControlSessionImpl.java
+index e731393..1198f10 100644
+--- a/services/companion/java/com/android/server/companion/virtual/computercontrol/ComputerControlSessionImpl.java
++++ b/services/companion/java/com/android/server/companion/virtual/computercontrol/ComputerControlSessionImpl.java
+@@ -69,6 +69,8 @@ import android.os.Binder;
+ import android.os.Bundle;
+ import android.os.IBinder;
+ import android.os.RemoteException;
++import android.os.ResultReceiver;
++import android.os.SystemClock;
+ import android.os.Trace;
+ import android.os.UserHandle;
+ import android.text.TextUtils;
+@@ -263,6 +265,7 @@ final class ComputerControlSessionImpl extends IComputerControlSession.Stub
+ 
+                 // Shared configuration updates when transitioning between non-closed states.
+                 private void handleStateTransition() {
++                    invalidateScreenshotGeneration();
+                     updatePowerState();
+                     updateMirrorInteractivity();
+                 }
+@@ -314,6 +317,20 @@ final class ComputerControlSessionImpl extends IComputerControlSession.Stub
+     private boolean mIsWaitingForWindowDraw = false;
+     @GuardedBy("mWindowDrawLock")
+     private boolean mIsWaitingForScreenshotResult = false;
++    @GuardedBy("mWindowDrawLock")
++    private long mDrawSequence;
++    @GuardedBy("mWindowDrawLock")
++    private int mScreenshotGeneration = 1;
++    @GuardedBy("mWindowDrawLock")
++    @Nullable private ResultReceiver mDrawWaiter;
++    @GuardedBy("mWindowDrawLock")
++    private long mDrawWaiterId;
++    @GuardedBy("mWindowDrawLock")
++    private long mCanceledDrawWaitId;
++    @GuardedBy("mWindowDrawLock")
++    @Nullable private ScheduledFuture<?> mDrawWaitTimeout;
++    @GuardedBy("mWindowDrawLock")
++    private long mDrawWaitStartMs;
+ 
+     private final Context mDisplayUiContext;
+     // Access on the UI thread only.
+@@ -1028,44 +1045,67 @@ final class ComputerControlSessionImpl extends IComputerControlSession.Stub
+ 
+     @Override
+     public boolean requestScreenshot() {
++        return requestScreenshotWhenReady(null, 0, 0) == SCREENSHOT_STARTED;
++    }
++
++    @Override
++    public int requestScreenshotWhenReady(@Nullable ResultReceiver drawReady,
++            int expectedGeneration, long waitId) {
+         if (mLifecycle.getCurrentState() instanceof LifecycleState.Closed) {
+             Slog.e(TAG, "Cannot request screenshot: Session is closed");
+-            return false;
++            return SCREENSHOT_REJECTED;
+         }
+ 
+         // Limit screenshots to the task of allowlisted packages of the automated apps.
+         // In the Blocked state, this check ensures the agent only sees authorized content.
++        final int generation;
+         synchronized (mAllowedTaskIds) {
+             if (mIsTopActivityScreenshotAllowed == null) {
+                 Slog.w(TAG, "Screenshot blocked: There is no top activity on the display.");
+-                return false;
++                return SCREENSHOT_REJECTED;
+             }
+             if (Boolean.FALSE.equals(mIsTopActivityScreenshotAllowed)) {
+                 Slog.w(TAG, "Screenshot blocked: Top task not part of the initial automated set.");
+-                return false;
++                return SCREENSHOT_REJECTED;
++            }
++            synchronized (mWindowDrawLock) {
++                generation = mScreenshotGeneration;
+             }
+         }
+-
+         synchronized (mWindowDrawLock) {
+-            if (mIsWaitingForWindowDraw) {
+-                Slog.w(TAG, "Cannot request screenshot: Window draw is already in progress");
+-                return false;
++            if (generation != mScreenshotGeneration
++                    || (expectedGeneration != 0 && expectedGeneration != generation)
++                    || mIsWaitingForScreenshotResult) {
++                return SCREENSHOT_REJECTED;
+             }
+-            if (mIsWaitingForScreenshotResult) {
+-                Slog.w(TAG, "Cannot request screenshot: Awaiting result for previous request");
+-                return false;
++            if (mIsWaitingForWindowDraw) {
++                if (drawReady == null || expectedGeneration != 0 || mDrawWaiter != null
++                        || waitId <= mCanceledDrawWaitId) {
++                    return SCREENSHOT_REJECTED;
++                }
++                mDrawWaiter = drawReady;
++                mDrawWaiterId = waitId;
++                mDrawWaitStartMs = SystemClock.uptimeMillis();
++                mDrawWaitTimeout = mScheduler.schedule(() -> {
++                    synchronized (mWindowDrawLock) {
++                        if (mDrawWaiter == drawReady) finishDrawWaitLocked(-1);
++                    }
++                }, WINDOW_DRAW_TIMEOUT_MS, TimeUnit.MILLISECONDS);
++                Slog.d(TAG, "Screenshot draw wait started display=" + mVirtualDisplayId);
++                return SCREENSHOT_WAITING;
+             }
++            final long sequence = ++mDrawSequence;
+             final boolean success = mWindowManagerInternal.requestHardwareRendererOutputEnabled(
+-                    mVirtualDisplayId, WINDOW_DRAW_TIMEOUT_MS, this::onWindowsDrawnCallback,
++                    mVirtualDisplayId, WINDOW_DRAW_TIMEOUT_MS, ready -> onWindowsDrawnCallback(sequence, ready),
+                     mScheduler);
+             if (!success) {
+-                return false;
++                return SCREENSHOT_REJECTED;
+             }
+             mIsWaitingForWindowDraw = true;
+             mIsWaitingForScreenshotResult = true;
+             Trace.asyncTraceForTrackBegin(mTraceTrack, "isWaitingForWindowDraw",
+                     TRACE_COOKIE_WINDOW_DRAW);
+-            return true;
++            return SCREENSHOT_STARTED;
+         }
+     }
+ 
+@@ -1092,14 +1132,55 @@ final class ComputerControlSessionImpl extends IComputerControlSession.Stub
+         return -1;
+     }
+ 
+-    private void onWindowsDrawnCallback(boolean success) {
++    private void invalidateScreenshotGeneration() {
++        synchronized (mWindowDrawLock) {
++            mScreenshotGeneration = mScreenshotGeneration == Integer.MAX_VALUE
++                    ? 1 : mScreenshotGeneration + 1;
++            finishDrawWaitLocked(0);
++        }
++    }
++
++    @Override
++    public void cancelScreenshotWait(long waitId) {
++        synchronized (mWindowDrawLock) {
++            mCanceledDrawWaitId = Math.max(mCanceledDrawWaitId, waitId);
++            if (mDrawWaiter == null || mDrawWaiterId != waitId) return;
++            final long elapsed = releaseDrawWaitLocked();
++            Slog.d(TAG, "Screenshot draw wait display=" + mVirtualDisplayId + " durationMs="
++                    + elapsed + " result=cancelled");
++        }
++    }
++
++    @GuardedBy("mWindowDrawLock")
++    private long releaseDrawWaitLocked() {
++        mDrawWaiter = null;
++        mDrawWaiterId = 0;
++        mDrawWaitTimeout.cancel(false);
++        mDrawWaitTimeout = null;
++        return SystemClock.uptimeMillis() - mDrawWaitStartMs;
++    }
++
++    @GuardedBy("mWindowDrawLock")
++    private void finishDrawWaitLocked(int result) {
++        final ResultReceiver waiter = mDrawWaiter;
++        if (waiter == null) return;
++        final long elapsed = releaseDrawWaitLocked();
++        final int code = result > 0 && elapsed >= WINDOW_DRAW_TIMEOUT_MS ? -1 : result;
++        Slog.d(TAG, "Screenshot draw wait display=" + mVirtualDisplayId + " durationMs="
++                + elapsed + " result=" + (code > 0 ? "ready" : code == 0 ? "changed" : "timeout"));
++        mScheduler.execute(() -> waiter.send(code, null));
++    }
++
++    private void onWindowsDrawnCallback(long sequence, boolean success) {
+         if (!success) {
+             Slog.w(TAG, "Timed out waiting for windows to be drawn!");
+         }
+         synchronized (mInteractiveMirrors) {
+             synchronized (mWindowDrawLock) {
++                if (sequence != mDrawSequence || !mIsWaitingForWindowDraw) return;
+                 mIsWaitingForWindowDraw = false;
+                 trackWindowDrawFinishLocked();
++                finishDrawWaitLocked(success ? mScreenshotGeneration : -1);
+             }
+         }
+     }
+@@ -1152,6 +1233,7 @@ final class ComputerControlSessionImpl extends IComputerControlSession.Stub
+     }
+ 
+     private void releaseResources() {
++        invalidateScreenshotGeneration();
+         cancelOngoingInteractions();
+         mSessionTimeoutTimer.close();
+         mAudioInjector.stopAudioInjection();
+@@ -1435,6 +1517,7 @@ final class ComputerControlSessionImpl extends IComputerControlSession.Stub
+ 
+                 // Screenshots are only allowed if the package is valid AND we have a valid Task ID
+                 mIsTopActivityScreenshotAllowed = (taskId != -1);
++                invalidateScreenshotGeneration();
+             }
+ 
+             // If we have a new top activity which is allowed, then attempt a transition to the
+@@ -1462,6 +1545,7 @@ final class ComputerControlSessionImpl extends IComputerControlSession.Stub
+             synchronized (mAllowedTaskIds) {
+                 mAllowedTaskIds.clear();
+                 mIsTopActivityScreenshotAllowed = null;
++                invalidateScreenshotGeneration();
+             }
+         }
+ 
+@@ -1476,6 +1560,7 @@ final class ComputerControlSessionImpl extends IComputerControlSession.Stub
+         @Override
+         public void onSecureWindowShown(int displayId, @NonNull ComponentName componentName,
+                 @NonNull UserHandle user) {
++            invalidateScreenshotGeneration();
+             Slog.v(TAG, "Secure window shown for " + componentName);
+             mLifecycle.updateLifecycleState((config) -> config.mSecureWindowPackage =
+                     Objects.requireNonNull(componentName.getPackageName()));
+@@ -1483,6 +1568,7 @@ final class ComputerControlSessionImpl extends IComputerControlSession.Stub
+ 
+         @Override
+         public void onSecureWindowHidden(int displayId) {
++            invalidateScreenshotGeneration();
+             Slog.v(TAG, "Secure window hidden");
+             mLifecycle.updateLifecycleState((config) -> config.mSecureWindowPackage = null);
+         }
+diff --git a/tests/VirtualDeviceTests/services/src/com/android/server/companion/virtual/computercontrol/ComputerControlSessionImplTest.java b/tests/VirtualDeviceTests/services/src/com/android/server/companion/virtual/computercontrol/ComputerControlSessionImplTest.java
+index 0a676ce..e9370d5 100644
+--- a/tests/VirtualDeviceTests/services/src/com/android/server/companion/virtual/computercontrol/ComputerControlSessionImplTest.java
++++ b/tests/VirtualDeviceTests/services/src/com/android/server/companion/virtual/computercontrol/ComputerControlSessionImplTest.java
+@@ -103,10 +103,12 @@ import android.hardware.input.VirtualKeyboardConfig;
+ import android.hardware.input.VirtualTouchEvent;
+ import android.hardware.input.VirtualTouchscreen;
+ import android.hardware.input.VirtualTouchscreenConfig;
++import android.companion.virtual.computercontrol.IComputerControlSession;
+ import android.os.Binder;
+ import android.os.Bundle;
+ import android.os.IBinder;
+ import android.os.RemoteException;
++import android.os.ResultReceiver;
+ import android.os.UserHandle;
+ import android.platform.test.annotations.DisableFlags;
+ import android.platform.test.annotations.EnableFlags;
+@@ -1621,6 +1623,124 @@ public class ComputerControlSessionImplTest {
+                 anyInt(), anyLong(), any(), any());
+     }
+ 
++    private Consumer<Boolean> startScreenshotAndDeliverFrame() throws RemoteException {
++        createComputerControlSession(mDefaultParams);
++        startAppAndAdoptTask(ALLOWED_TASK_ID);
++        when(mWindowManagerInternal.requestHardwareRendererOutputEnabled(anyInt(), anyLong(),
++                any(), any())).thenReturn(true);
++        assertThat(mSession.requestScreenshot()).isTrue();
++        verify(mWindowManagerInternal).requestHardwareRendererOutputEnabled(anyInt(), anyLong(),
++                mWindowsDrawnCallbackCaptor.capture(), any());
++        mSession.notifyScreenshotResult();
++        return mWindowsDrawnCallbackCaptor.getValue();
++    }
++
++    private static ResultReceiver readiness(CompletableFuture<Integer> result) {
++        return new ResultReceiver(null) {
++            @Override
++            protected void onReceiveResult(int code, Bundle unused) {
++                result.complete(code);
++            }
++        };
++    }
++
++    @Test
++    public void requestScreenshot_waitsForCommitThenStartsAFreshDraw() throws Exception {
++        var drawn = startScreenshotAndDeliverFrame();
++        var signal = new CompletableFuture<Integer>();
++        var receiver = readiness(signal);
++        assertThat(mSession.requestScreenshotWhenReady(receiver, 0, 1))
++                .isEqualTo(IComputerControlSession.SCREENSHOT_WAITING);
++        assertThat(mSession.requestScreenshotWhenReady(receiver, 0, 2))
++                .isEqualTo(IComputerControlSession.SCREENSHOT_REJECTED);
++        assertThat(signal.isDone()).isFalse();
++        drawn.accept(true);
++        int generation = signal.get(2, TimeUnit.SECONDS);
++        assertThat(generation).isGreaterThan(0);
++        assertThat(mSession.requestScreenshotWhenReady(null, generation, 0))
++                .isEqualTo(IComputerControlSession.SCREENSHOT_STARTED);
++        verify(mWindowManagerInternal, times(2)).requestHardwareRendererOutputEnabled(
++                anyInt(), anyLong(), any(), any());
++    }
++
++    @Test
++    public void requestScreenshot_drawTimeoutDoesNotStartAnotherDraw() throws Exception {
++        var drawn = startScreenshotAndDeliverFrame();
++        var signal = new CompletableFuture<Integer>();
++        mSession.requestScreenshotWhenReady(readiness(signal), 0, 1);
++        drawn.accept(false);
++        assertThat(signal.get(2, TimeUnit.SECONDS)).isEqualTo(-1);
++        verify(mWindowManagerInternal).requestHardwareRendererOutputEnabled(
++                anyInt(), anyLong(), any(), any());
++    }
++
++    @Test
++    public void requestScreenshot_waitExpiresEvenWithoutDrawCallback() throws Exception {
++        startScreenshotAndDeliverFrame();
++        var signal = new CompletableFuture<Integer>();
++        mSession.requestScreenshotWhenReady(readiness(signal), 0, 1);
++        assertThat(signal.get(3, TimeUnit.SECONDS)).isEqualTo(-1);
++    }
++
++    @Test
++    public void requestScreenshot_screenChangeInvalidatesDeliveredReadiness() throws Exception {
++        var drawn = startScreenshotAndDeliverFrame();
++        var signal = new CompletableFuture<Integer>();
++        mSession.requestScreenshotWhenReady(readiness(signal), 0, 1);
++        drawn.accept(true);
++        int generation = signal.get(2, TimeUnit.SECONDS);
++        assertThat(generation).isGreaterThan(0);
++        verify(mVirtualDevice).addActivityListener(any(), mActivityListenerArgumentCaptor.capture());
++        var listener = mActivityListenerArgumentCaptor.getValue();
++        listener.onTopActivityChanged(VIRTUAL_DISPLAY_ID, TEST_COMPONENT, USER_ID);
++        assertThat(mSession.requestScreenshotWhenReady(null, generation, 0))
++                .isEqualTo(IComputerControlSession.SCREENSHOT_REJECTED);
++    }
++
++    @Test
++    public void requestScreenshot_cancelReleasesOnlyItsWaiterBeforeTheDrawEnds() throws Exception {
++        var drawn = startScreenshotAndDeliverFrame();
++        var first = new CompletableFuture<Integer>();
++        var second = new CompletableFuture<Integer>();
++        assertThat(mSession.requestScreenshotWhenReady(readiness(first), 0, 1))
++                .isEqualTo(IComputerControlSession.SCREENSHOT_WAITING);
++        mSession.cancelScreenshotWait(2);
++        assertThat(mSession.requestScreenshotWhenReady(readiness(second), 0, 3))
++                .isEqualTo(IComputerControlSession.SCREENSHOT_REJECTED);
++        mSession.cancelScreenshotWait(1);
++        assertThat(mSession.requestScreenshotWhenReady(readiness(second), 0, 3))
++                .isEqualTo(IComputerControlSession.SCREENSHOT_WAITING);
++        drawn.accept(true);
++        int generation = second.get(2, TimeUnit.SECONDS);
++        assertThat(generation).isGreaterThan(0);
++        assertThat(first.isDone()).isFalse();
++        assertThat(mSession.requestScreenshotWhenReady(null, generation, 0))
++                .isEqualTo(IComputerControlSession.SCREENSHOT_STARTED);
++        verify(mWindowManagerInternal, times(2)).requestHardwareRendererOutputEnabled(
++                anyInt(), anyLong(), any(), any());
++    }
++
++    @Test
++    public void requestScreenshot_cancelBeforeRegistrationRefusesThatWait() throws Exception {
++        startScreenshotAndDeliverFrame();
++        mSession.cancelScreenshotWait(1);
++        assertThat(mSession.requestScreenshotWhenReady(
++                readiness(new CompletableFuture<>()), 0, 1))
++                .isEqualTo(IComputerControlSession.SCREENSHOT_REJECTED);
++        assertThat(mSession.requestScreenshotWhenReady(
++                readiness(new CompletableFuture<>()), 0, 2))
++                .isEqualTo(IComputerControlSession.SCREENSHOT_WAITING);
++    }
++
++    @Test
++    public void requestScreenshot_closeCancelsWaitingRequest() throws Exception {
++        startScreenshotAndDeliverFrame();
++        var signal = new CompletableFuture<Integer>();
++        mSession.requestScreenshotWhenReady(readiness(signal), 0, 1);
++        mSession.close();
++        assertThat(signal.get(2, TimeUnit.SECONDS)).isEqualTo(0);
++    }
++
+     @Test
+     public void requestScreenshot_waitingForClientResult_returnsFalse() throws RemoteException {
+         createComputerControlSession(mDefaultParams);

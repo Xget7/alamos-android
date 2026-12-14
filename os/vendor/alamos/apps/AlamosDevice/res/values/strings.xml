@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AlamOS Device</string>
+    <string name="permission_title">Manage app permissions</string>
+    <string name="permission_start">Verify and enable</string>
+    <string name="permission_stop">Stop now</string>
+    <string name="permission_scope">For 10 minutes, Allow All lets Alamos grant or revoke individual app permissions you name in chat or by voice. An approved WhatsApp call can also grant microphone access. Changes remain after the session ends. Turn off the screen to stop automatic changes.</string>
+    <string name="permission_active">Automatic permission changes are enabled for up to 10 minutes. Turning off the screen stops this session. Existing grants remain.</string>
+</resources>

@@ -1,0 +1,3 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.alamos.scrollfixture">
+<application android:label="Receipt rows" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+<activity android:name=".Rows" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>

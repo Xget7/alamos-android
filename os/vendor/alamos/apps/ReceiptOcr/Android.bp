@@ -1,0 +1,6 @@
+android_app_import {
+    name: "AlamosReceiptOcr",
+    apk: "prebuilts/ReceiptOcr.apk",
+    default_dev_cert: true,
+    system_ext_specific: true,
+}

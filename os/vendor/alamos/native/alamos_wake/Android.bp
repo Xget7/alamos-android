@@ -1,0 +1,91 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+cc_defaults {
+    name: "alamos_wake_defaults",
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+}
+
+// The microWakeWord engine from the Home Assistant Android app, with our changes recorded in
+// third_party/ha_microwakeword-alamos.patch.
+// It is built without -Werror because it is not our code.
+cc_library_static {
+    name: "libalamos_ha_microwakeword",
+    host_supported: true,
+    srcs: ["third_party/ha_microwakeword/*.cpp"],
+    defaults: ["alamos_tflite_micro_abi_defaults"],
+    export_include_dirs: ["third_party/ha_microwakeword"],
+    cflags: ["-O3"],
+    static_libs: [
+        "libalamos_microfrontend",
+        "libalamos_tflite_micro",
+    ],
+    export_static_lib_headers: [
+        "libalamos_microfrontend",
+        "libalamos_tflite_micro",
+    ],
+    target: {
+        android: {
+            shared_libs: ["liblog"],
+        },
+    },
+}
+
+cc_library_static {
+    name: "libalamos_wake_core",
+    defaults: [
+        "alamos_wake_defaults",
+        "alamos_tflite_micro_abi_defaults",
+    ],
+    host_supported: true,
+    srcs: [
+        "src/Cascade.cpp",
+        "src/MicroWakeWordDetector.cpp",
+        "src/OnnxVerifier.cpp",
+    ],
+    export_include_dirs: ["include"],
+    header_libs: ["alamos_onnxruntime_headers"],
+    static_libs: ["libalamos_ha_microwakeword"],
+}
+
+// Loaded by AlamosAgent. It carries its own C++ runtime and needs only liblog from the system.
+cc_library_shared {
+    name: "libalamos_wake_jni",
+    defaults: ["alamos_wake_defaults"],
+    srcs: ["src/alamos_wake_jni.cpp"],
+    version_script: "libalamos_wake_jni.map.txt",
+    header_libs: ["jni_headers"],
+    static_libs: [
+        "libalamos_wake_core",
+        "libalamos_ha_microwakeword",
+        "libalamos_microfrontend",
+        "libalamos_tflite_micro",
+    ],
+    shared_libs: ["liblog"],
+    stl: "libc++_static",
+    system_ext_specific: true,
+}
+
+cc_test_host {
+    name: "alamos_wake_tests",
+    defaults: ["alamos_wake_defaults"],
+    srcs: ["tests/*.cpp"],
+    data: [
+        "tests/data/*",
+        "tests/runtime/*.so",
+        ":alamos_wake_model",
+    ],
+    static_libs: [
+        "libalamos_wake_core",
+        "libalamos_ha_microwakeword",
+        "libalamos_microfrontend",
+        "libalamos_tflite_micro",
+        "libbase",
+        "liblog",
+    ],
+}

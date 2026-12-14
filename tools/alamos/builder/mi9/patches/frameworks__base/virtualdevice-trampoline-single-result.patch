@@ -1,0 +1,166 @@
+diff --git a/services/companion/java/com/android/server/companion/virtual/VirtualDeviceImpl.java b/services/companion/java/com/android/server/companion/virtual/VirtualDeviceImpl.java
+index 33eae6739..f9c6f1da2 100644
+--- a/services/companion/java/com/android/server/companion/virtual/VirtualDeviceImpl.java
++++ b/services/companion/java/com/android/server/companion/virtual/VirtualDeviceImpl.java
+@@ -837,6 +837,7 @@ final class VirtualDeviceImpl extends IVirtualDevice.Stub implements IBinder.Dea
+             ResultReceiver resultReceiver) {
+         checkCallerIsDeviceOwner();
+         Objects.requireNonNull(pendingIntent);
++        Objects.requireNonNull(resultReceiver);
+         synchronized (mVirtualDeviceLock) {
+             checkDisplayOwnedByVirtualDeviceLocked(displayId);
+         }
+@@ -850,21 +851,34 @@ final class VirtualDeviceImpl extends IVirtualDevice.Stub implements IBinder.Dea
+                         VirtualDeviceManager.LAUNCH_FAILURE_PENDING_INTENT_CANCELED, null);
+             }
+         } else {
++            final String creatorPackage = pendingIntent.getCreatorPackage();
++            if (creatorPackage == null) {
++                resultReceiver.send(
++                        VirtualDeviceManager.LAUNCH_FAILURE_PENDING_INTENT_CANCELED, null);
++                return;
++            }
+             PendingTrampoline pendingTrampoline = new PendingTrampoline(pendingIntent,
+-                    resultReceiver, displayId);
++                    creatorPackage, resultReceiver, displayId);
+             mPendingTrampolineCallback.startWaitingForPendingTrampoline(pendingTrampoline);
+             mContext.getMainThreadHandler().postDelayed(() -> {
+-                pendingTrampoline.mResultReceiver.send(
+-                        VirtualDeviceManager.LAUNCH_FAILURE_NO_ACTIVITY, null);
+-                mPendingTrampolineCallback.stopWaitingForPendingTrampoline(pendingTrampoline);
++                if (mPendingTrampolineCallback.stopWaitingForPendingTrampoline(
++                        pendingTrampoline)) {
++                    pendingTrampoline.mResultReceiver.send(
++                            VirtualDeviceManager.LAUNCH_FAILURE_NO_ACTIVITY, null);
++                }
+             }, PENDING_TRAMPOLINE_TIMEOUT_MS);
+             try {
+                 sendPendingIntent(displayId, pendingIntent);
+             } catch (PendingIntent.CanceledException e) {
+                 Slog.w(TAG, "Pending intent canceled", e);
+-                resultReceiver.send(
+-                        VirtualDeviceManager.LAUNCH_FAILURE_PENDING_INTENT_CANCELED, null);
++                if (mPendingTrampolineCallback.stopWaitingForPendingTrampoline(
++                        pendingTrampoline)) {
++                    resultReceiver.send(
++                            VirtualDeviceManager.LAUNCH_FAILURE_PENDING_INTENT_CANCELED, null);
++                }
++            } catch (RuntimeException e) {
+                 mPendingTrampolineCallback.stopWaitingForPendingTrampoline(pendingTrampoline);
++                throw e;
+             }
+         }
+     }
+@@ -2016,7 +2030,7 @@ final class VirtualDeviceImpl extends IVirtualDevice.Stub implements IBinder.Dea
+          * Called when the callback should stop waiting for the given pending trampoline. This can
+          * happen, for example, when the pending intent failed to send.
+          */
+-        void stopWaitingForPendingTrampoline(PendingTrampoline pendingTrampoline);
++        boolean stopWaitingForPendingTrampoline(PendingTrampoline pendingTrampoline);
+     }
+ 
+     /**
+@@ -2029,6 +2043,9 @@ final class VirtualDeviceImpl extends IVirtualDevice.Stub implements IBinder.Dea
+          */
+         final PendingIntent mPendingIntent;
+ 
++        @NonNull
++        final String mCreatorPackage;
++
+         /**
+          * The result receiver associated with this pending call. {@link Activity#RESULT_OK} will
+          * be sent to the receiver if the trampoline activity was captured successfully.
+@@ -2041,9 +2058,10 @@ final class VirtualDeviceImpl extends IVirtualDevice.Stub implements IBinder.Dea
+          */
+         final int mDisplayId;
+ 
+-        private PendingTrampoline(PendingIntent pendingIntent, ResultReceiver resultReceiver,
+-                int displayId) {
++        private PendingTrampoline(PendingIntent pendingIntent, @NonNull String creatorPackage,
++                ResultReceiver resultReceiver, int displayId) {
+             mPendingIntent = pendingIntent;
++            mCreatorPackage = creatorPackage;
+             mResultReceiver = resultReceiver;
+             mDisplayId = displayId;
+         }
+diff --git a/services/companion/java/com/android/server/companion/virtual/VirtualDeviceManagerService.java b/services/companion/java/com/android/server/companion/virtual/VirtualDeviceManagerService.java
+index 81eb70ec7..e18706984 100644
+--- a/services/companion/java/com/android/server/companion/virtual/VirtualDeviceManagerService.java
++++ b/services/companion/java/com/android/server/companion/virtual/VirtualDeviceManagerService.java
+@@ -162,7 +162,8 @@ public class VirtualDeviceManagerService extends SystemService implements Watchd
+     private final VirtualDeviceManagerInternal mLocalService;
+     private final VirtualDeviceLog mVirtualDeviceLog = new VirtualDeviceLog(getContext());
+     private final Handler mHandler = new Handler(Looper.getMainLooper());
+-    private final PendingTrampolineMap mPendingTrampolines = new PendingTrampolineMap(mHandler);
++    private final ConcurrentHashMap<String, PendingTrampoline> mPendingTrampolines =
++            new ConcurrentHashMap<>();
+     private final ComputerControlSessionProcessor mComputerControlSessionProcessor;
+     private final IComputerControlConsentManager mComputerControlConsentManager;
+     private final AutomatedPackagesRepository mAutomatedPackagesRepository;
+@@ -564,8 +565,7 @@ public class VirtualDeviceManagerService extends SystemService implements Watchd
+                     public void startWaitingForPendingTrampoline(
+                             PendingTrampoline pendingTrampoline) {
+                         PendingTrampoline existing = mPendingTrampolines.put(
+-                                pendingTrampoline.mPendingIntent.getCreatorPackage(),
+-                                pendingTrampoline);
++                                pendingTrampoline.mCreatorPackage, pendingTrampoline);
+                         if (existing != null) {
+                             existing.mResultReceiver.send(
+                                     VirtualDeviceManager.LAUNCH_FAILURE_NO_ACTIVITY, null);
+@@ -573,10 +573,10 @@ public class VirtualDeviceManagerService extends SystemService implements Watchd
+                     }
+ 
+                     @Override
+-                    public void stopWaitingForPendingTrampoline(
++                    public boolean stopWaitingForPendingTrampoline(
+                             PendingTrampoline pendingTrampoline) {
+-                        mPendingTrampolines.remove(
+-                                pendingTrampoline.mPendingIntent.getCreatorPackage());
++                        return mPendingTrampolines.remove(
++                                pendingTrampoline.mCreatorPackage, pendingTrampoline);
+                     }
+                 };
+ 
+@@ -1293,42 +1293,4 @@ public class VirtualDeviceManagerService extends SystemService implements Watchd
+             }
+         }
+     }
+-
+-    private static final class PendingTrampolineMap {
+-        /**
+-         * The maximum duration, in milliseconds, to wait for a trampoline activity launch after
+-         * invoking a pending intent.
+-         */
+-        private static final int TRAMPOLINE_WAIT_MS = 5000;
+-
+-        private final ConcurrentHashMap<String, PendingTrampoline> mMap = new ConcurrentHashMap<>();
+-        private final Handler mHandler;
+-
+-        PendingTrampolineMap(Handler handler) {
+-            mHandler = handler;
+-        }
+-
+-        PendingTrampoline put(
+-                @NonNull String packageName, @NonNull PendingTrampoline pendingTrampoline) {
+-            PendingTrampoline existing = mMap.put(packageName, pendingTrampoline);
+-            mHandler.removeCallbacksAndMessages(existing);
+-            mHandler.postDelayed(
+-                    () -> {
+-                        final String creatorPackage =
+-                                pendingTrampoline.mPendingIntent.getCreatorPackage();
+-                        if (creatorPackage != null) {
+-                            remove(creatorPackage);
+-                        }
+-                    },
+-                    pendingTrampoline,
+-                    TRAMPOLINE_WAIT_MS);
+-            return existing;
+-        }
+-
+-        PendingTrampoline remove(@NonNull String packageName) {
+-            PendingTrampoline pendingTrampoline = mMap.remove(packageName);
+-            mHandler.removeCallbacksAndMessages(pendingTrampoline);
+-            return pendingTrampoline;
+-        }
+-    }
+ }

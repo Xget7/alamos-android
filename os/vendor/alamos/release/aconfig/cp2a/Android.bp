@@ -1,0 +1,10 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+aconfig_value_set {
+    name: "aconfig_value_set-vendor_alamos_release-cp2a",
+    srcs: [
+        "*/Android.bp",
+    ],
+}

@@ -1,0 +1,58 @@
+package app.alamos.agent.domain.snapshot.text
+
+internal object SnapshotText {
+    const val CUT_MARK = "..."
+    const val NONE = "none"
+    const val UNKNOWN = "unknown"
+    const val ON = "on"
+    const val OFF = "off"
+    const val YES = "yes"
+    const val NO = "no"
+
+    const val AMPERSAND_ESCAPED = "&amp;"
+    const val LESS_THAN_ESCAPED = "&lt;"
+    const val GREATER_THAN_ESCAPED = "&gt;"
+    const val QUOTE_ESCAPED = "&quot;"
+
+    const val SPACES_AND_BREAKS_PATTERN = "[\\s\\p{Z}\\p{Cc}]+"
+    const val INVISIBLE_PATTERN =
+        "[\\p{Cf}\\p{Co}\\p{Cn}\\p{Cs}\\u034F\\u115F\\u1160\\u2800\\u3164\\uFFA0\\uFE00-\\uFE0F\\x{E0100}-\\x{E01EF}&&[^\\u200D]]"
+    const val LESS_THAN_LOOKALIKES_PATTERN = "[\\u02C2\\u1438\\u2039\\u276C\\u276E\\u27E8\\u3008]"
+    const val GREATER_THAN_LOOKALIKES_PATTERN = "[\\u02C3\\u1433\\u203A\\u276D\\u276F\\u27E9\\u3009]"
+    const val PLAIN_NAME_PATTERN = "[A-Za-z0-9_.]+"
+
+    const val APPS_OPEN = "<apps untrusted=\"true\">"
+    const val APPS_CLOSE = "</apps>"
+    const val REGION_LOCALE = "<region locale="
+    const val REGION_TIME_ZONE = " time_zone="
+    const val REGION_END = "/>"
+
+    const val DEVICE_STATE_AS_OF = "<device_state as_of=\""
+    const val DEVICE_STATE_OPEN_END = "\">"
+    const val DEVICE_STATE_CLOSE = "</device_state>"
+    const val AS_OF_PATTERN = "yyyy-MM-dd'T'HH:mmxxx"
+    const val NET = "net "
+    const val WIFI_OFF = "wifi=off"
+    const val WIFI_NOT_CONNECTED = "wifi=on ssid=none"
+    const val WIFI_SSID = "wifi=on ssid="
+    const val CELL = " cell="
+    const val AIRPLANE = " airplane="
+    const val BLUETOOTH = " bluetooth="
+    const val POWER_BATTERY = "power battery="
+    const val CHARGING = " charging="
+    const val SAVER = " saver="
+    const val SOUND_RINGER = "sound ringer="
+    const val DO_NOT_DISTURB = " dnd="
+    const val LOCK_LOCKED = "lock locked="
+
+    const val NOTIFICATIONS_OPEN = "<notifications untrusted=\"true\" newest_first=\"true\">"
+    const val NOTIFICATIONS_OPEN_NOT_RECEIVING = "<notifications untrusted=\"true\" newest_first=\"true\" receiving=\"no\">"
+    const val NOTIFICATIONS_CLOSE = "</notifications>"
+    const val NOTIFICATION_APP = " app="
+    const val NOTIFICATION_TITLE = " title="
+    const val NOTIFICATION_TEXT = " text="
+    const val NOTIFICATION_SHOWN = " shown"
+    const val NOTIFICATION_DISMISSED = " dismissed"
+    const val TIME_PATTERN = "HH:mm"
+    const val DATE_TIME_PATTERN = "yyyy-MM-dd HH:mm"
+}

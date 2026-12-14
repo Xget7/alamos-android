@@ -1,0 +1,11 @@
+{
+  "type": "alamos-verifier",
+  "version": 1,
+  "wake_word": "Hey Alamos",
+  "model": "hey_alamos_verifier.onnx",
+  "threshold": 0.124,
+  "detector": {
+    "probability_cutoff": 0.5,
+    "sliding_window_size": 3
+  }
+}

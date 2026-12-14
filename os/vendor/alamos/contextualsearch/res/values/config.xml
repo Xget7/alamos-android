@@ -1,0 +1,3 @@
+<resources>
+    <string name="config_defaultContextualSearchPackageName" translatable="false">app.alamos.agent</string>
+</resources>

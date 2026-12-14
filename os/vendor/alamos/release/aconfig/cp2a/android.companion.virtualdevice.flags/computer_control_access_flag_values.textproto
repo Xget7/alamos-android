@@ -1,0 +1,9 @@
+# Turns on ComputerControl sessions, VirtualDeviceManager.isComputerControlAvailable and the
+# ACCESS_COMPUTER_CONTROL permission. Upstream sets this only in trunk_staging; cp2a has no value,
+# so the flag is off there.
+flag_value {
+  package: "android.companion.virtualdevice.flags"
+  name: "computer_control_access"
+  state: ENABLED
+  permission: READ_ONLY
+}

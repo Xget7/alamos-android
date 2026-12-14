@@ -1,0 +1,20 @@
+<resources>
+    <string name="task_settings">Settings</string>
+    <string name="task_open_menu">Open chat menu</string>
+    <string name="task_open_alamos">Open Alamos chat</string>
+    <string name="task_voice_chat">Speak a command</string>
+    <string name="task_dictate">Dictate a message</string>
+    <string name="task_listening">Listening</string>
+    <string name="task_processing">Processing</string>
+    <string name="task_submit_search">Ask Alamos</string>
+    <string name="task_hint_play">Play some music…</string>
+    <string name="task_hint_timer">Set a timer…</string>
+    <string name="task_hello">Hey</string>
+    <string name="task_working_on">What are we working on?</string>
+    <string name="task_ask_anything">Ask Alamos…</string>
+    <string name="task_jobs_active">Active</string>
+    <string name="task_jobs_previous">Previous work</string>
+    <string name="task_jobs_empty">When Alamos runs a task for you, you can follow its progress here.</string>
+    <string name="task_system_settings">Android settings</string>
+    <string name="task_speech_settings">Speech recognition</string>
+</resources>

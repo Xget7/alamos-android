@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+requirements=requirements.txt
+if [ "${1:-}" = --export ]; then
+  requirements=requirements-export.txt
+  shift
+fi
+cd "$here"
+exec uv run --python 3.11 --with-requirements "$requirements" "$@"

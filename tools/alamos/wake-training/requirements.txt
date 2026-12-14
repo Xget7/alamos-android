@@ -1,0 +1,8 @@
+modal==1.2.4
+numpy==1.26.4
+onnx==1.23.2
+onnxruntime==1.32.0
+piper-tts==1.4.2
+scikit-learn==1.9.1
+scipy==1.17.1
+soundfile==0.14.0

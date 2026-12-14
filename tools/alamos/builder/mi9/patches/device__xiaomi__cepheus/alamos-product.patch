@@ -1,0 +1,10 @@
+diff --git a/lineage_cepheus.mk b/lineage_cepheus.mk
+index 1b38a6d..0b00caa 100644
+--- a/lineage_cepheus.mk
++++ b/lineage_cepheus.mk
+@@ -24,3 +24,5 @@ PRODUCT_GMS_CLIENTID_BASE := android-xiaomi
+ PRODUCT_BUILD_PROP_OVERRIDES += \
+     BuildDesc="cepheus-user 11 RKQ1.200826.002 V12.5.1.0.RFAMIXM release-keys" \
+     BuildFingerprint=Xiaomi/cepheus/cepheus:11/RKQ1.200826.002/V12.5.1.0.RFAMIXM:user/release-keys
++
++include vendor/alamos/products/alamos.mk

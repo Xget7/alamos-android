@@ -1,0 +1,21 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+android_test {
+    name: "AlamosBarLinkTests",
+    srcs: ["src/**/*.kt"],
+    manifest: "AndroidManifest.xml",
+    platform_apis: true,
+    libs: [
+        "android.test.runner.stubs.system",
+        "android.test.base.stubs.system",
+    ],
+    static_libs: [
+        "alamos_bar_link",
+        "androidx.test.ext.junit",
+        "androidx.test.runner",
+        "junit",
+    ],
+    test_suites: ["general-tests"],
+}

@@ -1,0 +1,10 @@
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -14,4 +14,6 @@ DEVICE_PATH := device/xiaomi/cepheus
+ TARGET_SCREEN_DENSITY := 440
+ 
+ # Kernel
++TARGET_KERNEL_CLANG_VERSION := r547379
++TARGET_KERNEL_ADDITIONAL_FLAGS += DTC_OVERLAY_TEST_EXT=$(BUILD_TOP)/prebuilts/misc/linux-x86/libufdt/ufdt_apply_overlay
+ TARGET_KERNEL_CONFIG += vendor/xiaomi/cepheus.config

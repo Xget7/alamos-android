@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.alamos.look">
+    <!-- No activity and no launcher entry: the only code is an instrumentation that adb runs once. -->
+    <uses-sdk android:minSdkVersion="34" android:targetSdkVersion="37" />
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <application android:label="AlamOS look" android:allowBackup="false" android:hasCode="true" />
+    <instrumentation android:name=".SetWallpaper" android:targetPackage="app.alamos.look"
+        android:label="Set the AlamOS wallpaper" />
+</manifest>

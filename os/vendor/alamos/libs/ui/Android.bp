@@ -1,0 +1,33 @@
+package {
+    default_applicable_licenses: [
+        "Android-Apache-2.0",
+        "alamos_ui_manrope_license",
+    ],
+}
+
+license {
+    name: "alamos_ui_manrope_license",
+    license_kinds: ["SPDX-license-identifier-OFL-1.1"],
+    license_text: ["assets/fonts/OFL.txt"],
+}
+
+filegroup {
+    name: "alamos_ui_srcs",
+    srcs: ["src/**/*.kt"],
+}
+
+android_library {
+    name: "alamos_ui",
+    srcs: ["src/**/*.kt"],
+    asset_dirs: ["assets"],
+    manifest: "AndroidManifest.xml",
+    sdk_version: "current",
+}
+
+android_library {
+    name: "alamos_ui_platform",
+    srcs: ["platform/**/*.kt"],
+    manifest: "platform/AndroidManifest.xml",
+    platform_apis: true,
+    static_libs: ["alamos_ui"],
+}

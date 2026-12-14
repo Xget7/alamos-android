@@ -1,0 +1,6 @@
+LIBALAMOS_WAKE_JNI {
+  global:
+    JNI_OnLoad;
+  local:
+    *;
+};

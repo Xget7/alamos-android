@@ -1,0 +1,13 @@
+diff --git a/services/companion/java/com/android/server/companion/virtual/computercontrol/ComputerControlSessionProcessor.java b/services/companion/java/com/android/server/companion/virtual/computercontrol/ComputerControlSessionProcessor.java
+index 82fe6749b..77acc5771 100644
+--- a/services/companion/java/com/android/server/companion/virtual/computercontrol/ComputerControlSessionProcessor.java
++++ b/services/companion/java/com/android/server/companion/virtual/computercontrol/ComputerControlSessionProcessor.java
+@@ -89,7 +89,7 @@ public final class ComputerControlSessionProcessor {
+ 
+     // TODO(b/419548594): Make this configurable.
+     @VisibleForTesting
+-    static final int MAXIMUM_CONCURRENT_SESSIONS = 1;
++    static final int MAXIMUM_CONCURRENT_SESSIONS = 2;
+ 
+     @Nullable
+     private final String mReferenceDisplayAddress;

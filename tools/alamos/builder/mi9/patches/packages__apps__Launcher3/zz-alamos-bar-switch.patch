@@ -1,0 +1,61 @@
+diff --git a/quickstep/src/com/android/launcher3/taskbar/StashedHandleViewController.java b/quickstep/src/com/android/launcher3/taskbar/StashedHandleViewController.java
+--- a/quickstep/src/com/android/launcher3/taskbar/StashedHandleViewController.java
++++ b/quickstep/src/com/android/launcher3/taskbar/StashedHandleViewController.java
+@@ -160,7 +160,7 @@
+         mTaskbarStashedHandleAlpha.get(ALPHA_INDEX_STASHED).setValue(
+                 activity.isPhoneGestureNavMode() ? 1 : 0);
+         mTaskbarStashedHandleAlpha.get(ALPHA_INDEX_ALAMOS_BAR).setValue(
+-                activity.isPhoneGestureNavMode() ? 0 : 1);
++                activity.usesAlamosBar() ? 0 : 1);
+         mTaskbarStashedHandleHintScale.updateValue(1f);
+ 
+         final int stashedTaskbarHeight = mControllers.taskbarStashController.getStashedHeight();
+@@ -193,7 +193,7 @@
+             view.setPivotX(stashedCenterX);
+             view.setPivotY(stashedCenterY);
+         });
+-        if (activity.isPrimaryDisplay() && !activity.isPhoneGestureNavMode()) {
++        if (activity.isPrimaryDisplay() && !activity.usesAlamosBar()) {
+             initRegionSampler();
+         }
+         if (activity.isPhoneGestureNavMode()) {
+diff --git a/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java b/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java
+--- a/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java
++++ b/quickstep/src/com/android/launcher3/taskbar/TaskbarActivityContext.java
+@@ -81,6 +81,7 @@
+ import android.net.Uri;
+ import android.os.IRemoteCallback;
+ import android.os.Process;
++import android.os.SystemProperties;
+ import android.os.Trace;
+ import android.provider.Settings;
+ import android.provider.Settings.Secure;
+@@ -260,6 +261,7 @@
+     public static final int TASKBAR_WINDOW_ICONS_TRANSITION = 1 << 6;
+ 
+     private static final String WINDOW_TITLE = "Taskbar";
++    private static final String ALAMOS_BAR_PROPERTY = "persist.sys.alamos.system_bar";
+ 
+     public static final String SIMPLE_VIEW_SETTINGS_KEY = "matcha_enable";
+ 
+@@ -1529,6 +1531,11 @@
+         }
+     }
+ 
++    public boolean usesAlamosBar() {
++        return isPhoneGestureNavMode() && isPrimaryDisplay()
++                && SystemProperties.getBoolean(ALAMOS_BAR_PROPERTY, true);
++    }
++
+     @Nullable
+     public SystemBarHost getAlamosBar() {
+         return mAlamosBar;
+@@ -1536,7 +1543,7 @@
+ 
+     private void attachAlamosBar() {
+         detachAlamosBar();
+-        if (!isPhoneGestureNavMode() || !isPrimaryDisplay()) {
++        if (!usesAlamosBar()) {
+             return;
+         }
+         mAlamosBar = new SystemBarHost(this);

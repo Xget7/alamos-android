@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "text": "Settings: com.android.settings",
+  "candidates": [],
+  "resolvedApps": [
+    {
+      "package": "com.android.settings",
+      "label": "Settings"
+    }
+  ]
+}

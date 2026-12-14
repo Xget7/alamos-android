@@ -1,0 +1,12 @@
+<resources>
+    <string name="task_settings">Configuración</string>
+    <string name="task_open_menu">Abrir menú de chats</string>
+    <string name="task_hello">Hola</string>
+    <string name="task_working_on">¿En qué trabajamos?</string>
+    <string name="task_ask_anything">Pregunta lo que quieras</string>
+    <string name="task_jobs_active">En curso</string>
+    <string name="task_jobs_previous">Tareas anteriores</string>
+    <string name="task_jobs_empty">Cuando Alamos ejecute una tarea, podrás seguir su progreso aquí.</string>
+    <string name="task_system_settings">Configuración de Android</string>
+    <string name="task_speech_settings">Reconocimiento de voz</string>
+</resources>

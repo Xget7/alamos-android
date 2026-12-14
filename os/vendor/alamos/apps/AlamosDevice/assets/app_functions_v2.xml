@@ -1,0 +1,303 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appfunctions>
+    <appfunction>
+        <id>getDeviceState</id>
+        <functionId>getDeviceState</functionId>
+        <enabledByDefault>true</enabledByDefault>
+        <alamosStandard>1</alamosStandard>
+        <alamosClass>read</alamosClass>
+        <alamosFor>com.android.settings</alamosFor>
+        <description>Reads the radio, display, sound and battery state of the Settings app.</description>
+        <response>
+            <id>getDeviceState/response</id>
+            <isNullable>false</isNullable>
+            <description>The state as JSON with wifi, bluetooth, brightness, autoBrightness, doNotDisturb, ringer, mediaVolume, ringVolume, alarmVolume, darkTheme, autoRotate, battery and charging.</description>
+            <valueType>
+                <id>getDeviceState/response/type</id>
+                <type>8</type>
+                <isNullable>false</isNullable>
+            </valueType>
+        </response>
+    </appfunction>
+    <appfunction>
+        <id>setWifiOn</id>
+        <functionId>setWifiOn</functionId>
+        <enabledByDefault>true</enabledByDefault>
+        <alamosStandard>1</alamosStandard>
+        <alamosClass>reversible</alamosClass>
+        <alamosFor>com.android.settings</alamosFor>
+        <description>Turns Wi-Fi on or off in the Settings app.</description>
+        <parameters>
+            <id>setWifiOn/parameters/on</id>
+            <name>on</name>
+            <isRequired>true</isRequired>
+            <description>The new state of Wi-Fi. Format: true or false.</description>
+            <dataTypeMetadata>
+                <id>setWifiOn/parameters/on/type</id>
+                <type>8</type>
+                <isNullable>false</isNullable>
+            </dataTypeMetadata>
+        </parameters>
+        <response>
+            <id>setWifiOn/response</id>
+            <isNullable>false</isNullable>
+            <description>The Wi-Fi state as JSON with wifi.</description>
+            <valueType>
+                <id>setWifiOn/response/type</id>
+                <type>8</type>
+                <isNullable>false</isNullable>
+            </valueType>
+        </response>
+    </appfunction>
+    <appfunction>
+        <id>setBluetoothOn</id>
+        <functionId>setBluetoothOn</functionId>
+        <enabledByDefault>true</enabledByDefault>
+        <alamosStandard>1</alamosStandard>
+        <alamosClass>reversible</alamosClass>
+        <alamosFor>com.android.settings</alamosFor>
+        <description>Turns Bluetooth on or off in the Settings app.</description>
+        <parameters>
+            <id>setBluetoothOn/parameters/on</id>
+            <name>on</name>
+            <isRequired>true</isRequired>
+            <description>The new state of Bluetooth. Format: true or false.</description>
+            <dataTypeMetadata>
+                <id>setBluetoothOn/parameters/on/type</id>
+                <type>8</type>
+                <isNullable>false</isNullable>
+            </dataTypeMetadata>
+        </parameters>
+        <response>
+            <id>setBluetoothOn/response</id>
+            <isNullable>false</isNullable>
+            <description>The Bluetooth state as JSON with bluetooth.</description>
+            <valueType>
+                <id>setBluetoothOn/response/type</id>
+                <type>8</type>
+                <isNullable>false</isNullable>
+            </valueType>
+        </response>
+    </appfunction>
+    <appfunction>
+        <id>setFlashlightOn</id>
+        <functionId>setFlashlightOn</functionId>
+        <enabledByDefault>true</enabledByDefault>
+        <alamosStandard>1</alamosStandard>
+        <alamosClass>reversible</alamosClass>
+        <alamosFor>com.android.settings</alamosFor>
+        <description>Turns the flashlight on or off from the Settings app.</description>
+        <parameters>
+            <id>setFlashlightOn/parameters/on</id>
+            <name>on</name>
+            <isRequired>true</isRequired>
+            <description>The new state of the flashlight. Format: true or false.</description>
+            <dataTypeMetadata>
+                <id>setFlashlightOn/parameters/on/type</id>
+                <type>8</type>
+                <isNullable>false</isNullable>
+            </dataTypeMetadata>
+        </parameters>
+        <response>
+            <id>setFlashlightOn/response</id>
+            <isNullable>false</isNullable>
+            <description>The flashlight state as JSON with flashlight.</description>
+            <valueType>
+                <id>setFlashlightOn/response/type</id>
+                <type>8</type>
+                <isNullable>false</isNullable>
+            </valueType>
+        </response>
+    </appfunction>
+    <appfunction>
+        <id>setBrightness</id>
+        <functionId>setBrightness</functionId>
+        <enabledByDefault>true</enabledByDefault>
+        <alamosStandard>1</alamosStandard>
+        <alamosClass>reversible</alamosClass>
+        <alamosFor>com.android.settings</alamosFor>
+        <description>Sets the screen brightness in the Settings app and turns automatic brightness off.</description>
+        <parameters>
+            <id>setBrightness/parameters/percent</id>
+            <name>percent</name>
+            <isRequired>true</isRequired>
+            <description>The brightness in percent, from 0 to 100. Format: a whole number.</description>
+            <dataTypeMetadata>
+                <id>setBrightness/parameters/percent/type</id>
+                <type>8</type>
+                <isNullable>false</isNullable>
+            </dataTypeMetadata>
+        </parameters>
+        <response>
+            <id>setBrightness/response</id>
+            <isNullable>false</isNullable>
+            <description>The display state as JSON with brightness and autoBrightness.</description>
+            <valueType>
+                <id>setBrightness/response/type</id>
+                <type>8</type>
+                <isNullable>false</isNullable>
+            </valueType>
+        </response>
+    </appfunction>
+    <appfunction>
+        <id>setDoNotDisturbOn</id>
+        <functionId>setDoNotDisturbOn</functionId>
+        <enabledByDefault>true</enabledByDefault>
+        <alamosStandard>1</alamosStandard>
+        <alamosClass>reversible</alamosClass>
+        <alamosFor>com.android.settings</alamosFor>
+        <description>Turns Do Not Disturb on or off in the Settings app.</description>
+        <parameters>
+            <id>setDoNotDisturbOn/parameters/on</id>
+            <name>on</name>
+            <isRequired>true</isRequired>
+            <description>The new state of Do Not Disturb. Format: true or false.</description>
+            <dataTypeMetadata>
+                <id>setDoNotDisturbOn/parameters/on/type</id>
+                <type>8</type>
+                <isNullable>false</isNullable>
+            </dataTypeMetadata>
+        </parameters>
+        <response>
+            <id>setDoNotDisturbOn/response</id>
+            <isNullable>false</isNullable>
+            <description>The Do Not Disturb state as JSON with doNotDisturb.</description>
+            <valueType>
+                <id>setDoNotDisturbOn/response/type</id>
+                <type>8</type>
+                <isNullable>false</isNullable>
+            </valueType>
+        </response>
+    </appfunction>
+    <appfunction>
+        <id>setVolume</id>
+        <functionId>setVolume</functionId>
+        <enabledByDefault>true</enabledByDefault>
+        <alamosStandard>1</alamosStandard>
+        <alamosClass>reversible</alamosClass>
+        <alamosFor>com.android.settings</alamosFor>
+        <description>Sets the volume of one audio stream in the Settings app.</description>
+        <parameters>
+            <id>setVolume/parameters/stream</id>
+            <name>stream</name>
+            <isRequired>true</isRequired>
+            <description>The audio stream to change. Format: one of the listed values (media,ring,alarm,call).</description>
+            <dataTypeMetadata>
+                <id>setVolume/parameters/stream/type</id>
+                <type>8</type>
+                <isNullable>false</isNullable>
+            </dataTypeMetadata>
+        </parameters>
+        <parameters>
+            <id>setVolume/parameters/percent</id>
+            <name>percent</name>
+            <isRequired>true</isRequired>
+            <description>The volume in percent, from 0 to 100. Format: a whole number.</description>
+            <dataTypeMetadata>
+                <id>setVolume/parameters/percent/type</id>
+                <type>8</type>
+                <isNullable>false</isNullable>
+            </dataTypeMetadata>
+        </parameters>
+        <response>
+            <id>setVolume/response</id>
+            <isNullable>false</isNullable>
+            <description>The volume state as JSON with stream and percent.</description>
+            <valueType>
+                <id>setVolume/response/type</id>
+                <type>8</type>
+                <isNullable>false</isNullable>
+            </valueType>
+        </response>
+    </appfunction>
+    <appfunction>
+        <id>setRingerMode</id>
+        <functionId>setRingerMode</functionId>
+        <enabledByDefault>true</enabledByDefault>
+        <alamosStandard>1</alamosStandard>
+        <alamosClass>reversible</alamosClass>
+        <alamosFor>com.android.settings</alamosFor>
+        <description>Sets the ringer mode of the Settings app to normal, vibrate or silent.</description>
+        <parameters>
+            <id>setRingerMode/parameters/mode</id>
+            <name>mode</name>
+            <isRequired>true</isRequired>
+            <description>The ringer mode to set. Format: one of the listed values (normal,vibrate,silent).</description>
+            <dataTypeMetadata>
+                <id>setRingerMode/parameters/mode/type</id>
+                <type>8</type>
+                <isNullable>false</isNullable>
+            </dataTypeMetadata>
+        </parameters>
+        <response>
+            <id>setRingerMode/response</id>
+            <isNullable>false</isNullable>
+            <description>The ringer state as JSON with ringer.</description>
+            <valueType>
+                <id>setRingerMode/response/type</id>
+                <type>8</type>
+                <isNullable>false</isNullable>
+            </valueType>
+        </response>
+    </appfunction>
+    <appfunction>
+        <id>setDarkThemeOn</id>
+        <functionId>setDarkThemeOn</functionId>
+        <enabledByDefault>true</enabledByDefault>
+        <alamosStandard>1</alamosStandard>
+        <alamosClass>reversible</alamosClass>
+        <alamosFor>com.android.settings</alamosFor>
+        <description>Turns the dark theme on or off in the Settings app.</description>
+        <parameters>
+            <id>setDarkThemeOn/parameters/on</id>
+            <name>on</name>
+            <isRequired>true</isRequired>
+            <description>The new state of the dark theme. Format: true or false.</description>
+            <dataTypeMetadata>
+                <id>setDarkThemeOn/parameters/on/type</id>
+                <type>8</type>
+                <isNullable>false</isNullable>
+            </dataTypeMetadata>
+        </parameters>
+        <response>
+            <id>setDarkThemeOn/response</id>
+            <isNullable>false</isNullable>
+            <description>The theme state as JSON with darkTheme.</description>
+            <valueType>
+                <id>setDarkThemeOn/response/type</id>
+                <type>8</type>
+                <isNullable>false</isNullable>
+            </valueType>
+        </response>
+    </appfunction>
+    <appfunction>
+        <id>setAutoRotateOn</id>
+        <functionId>setAutoRotateOn</functionId>
+        <enabledByDefault>true</enabledByDefault>
+        <alamosStandard>1</alamosStandard>
+        <alamosClass>reversible</alamosClass>
+        <alamosFor>com.android.settings</alamosFor>
+        <description>Turns automatic screen rotation on or off in the Settings app.</description>
+        <parameters>
+            <id>setAutoRotateOn/parameters/on</id>
+            <name>on</name>
+            <isRequired>true</isRequired>
+            <description>The new state of automatic rotation. Format: true or false.</description>
+            <dataTypeMetadata>
+                <id>setAutoRotateOn/parameters/on/type</id>
+                <type>8</type>
+                <isNullable>false</isNullable>
+            </dataTypeMetadata>
+        </parameters>
+        <response>
+            <id>setAutoRotateOn/response</id>
+            <isNullable>false</isNullable>
+            <description>The rotation state as JSON with autoRotate.</description>
+            <valueType>
+                <id>setAutoRotateOn/response/type</id>
+                <type>8</type>
+                <isNullable>false</isNullable>
+            </valueType>
+        </response>
+    </appfunction>
+</appfunctions>

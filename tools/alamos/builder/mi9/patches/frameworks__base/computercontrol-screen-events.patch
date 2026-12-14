@@ -1,0 +1,140 @@
+diff --git a/core/java/android/companion/virtual/computercontrol/ComputerControlAccessibilityProxy.java b/core/java/android/companion/virtual/computercontrol/ComputerControlAccessibilityProxy.java
+index b5367d2..eb03f2c 100644
+--- a/core/java/android/companion/virtual/computercontrol/ComputerControlAccessibilityProxy.java
++++ b/core/java/android/companion/virtual/computercontrol/ComputerControlAccessibilityProxy.java
+@@ -50,6 +50,14 @@ final class ComputerControlAccessibilityProxy extends AccessibilityDisplayProxy
+     @GuardedBy("this")
+     private boolean mIsFirstFrameReceived = false;
+ 
++    @Nullable
++    @GuardedBy("this")
++    private Runnable mEventListener;
++
++    @Nullable
++    @GuardedBy("this")
++    private Executor mEventExecutor;
++
+     ComputerControlAccessibilityProxy(int displayId, @NonNull Handler handler) {
+         super(displayId, handler::post, getAccessibilityServiceInfos());
+ 
+@@ -58,11 +66,17 @@ final class ComputerControlAccessibilityProxy extends AccessibilityDisplayProxy
+ 
+     @Override
+     public void onAccessibilityEvent(@NonNull AccessibilityEvent event) {
++        final Runnable listener;
++        final Executor executor;
+         synchronized (this) {
+-            if (mStabilitySignalTracker == null) {
+-                return;
++            listener = mEventListener;
++            executor = mEventExecutor;
++            if (mStabilitySignalTracker != null) {
++                mStabilitySignalTracker.onAccessibilityEvent();
+             }
+-            mStabilitySignalTracker.onAccessibilityEvent();
++        }
++        if (listener != null) {
++            executor.execute(listener);
+         }
+     }
+ 
+@@ -140,6 +154,37 @@ final class ComputerControlAccessibilityProxy extends AccessibilityDisplayProxy
+         }
+     }
+ 
++    void setAccessibilityEventListener(@CallbackExecutor @NonNull Executor executor,
++            @NonNull Runnable listener) {
++        synchronized (this) {
++            if (mEventListener != null) {
++                throw new IllegalStateException("An accessibility event listener is already set.");
++            }
++            mEventExecutor = executor;
++            mEventListener = new Runnable() {
++                @Override
++                public void run() {
++                    synchronized (ComputerControlAccessibilityProxy.this) {
++                        if (mEventListener != this) {
++                            return;
++                        }
++                    }
++                    listener.run();
++                }
++            };
++        }
++    }
++
++    void clearAccessibilityEventListener() {
++        synchronized (this) {
++            if (mEventListener == null) {
++                throw new IllegalStateException("An accessibility event listener is not set.");
++            }
++            mEventListener = null;
++            mEventExecutor = null;
++        }
++    }
++
+     private static List<AccessibilityServiceInfo> getAccessibilityServiceInfos() {
+         AccessibilityServiceInfo info = new AccessibilityServiceInfo();
+         info.flags = AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+diff --git a/core/java/android/companion/virtual/computercontrol/ComputerControlSession.java b/core/java/android/companion/virtual/computercontrol/ComputerControlSession.java
+index e140000..35695f3 100644
+--- a/core/java/android/companion/virtual/computercontrol/ComputerControlSession.java
++++ b/core/java/android/companion/virtual/computercontrol/ComputerControlSession.java
+@@ -752,6 +752,17 @@ public final class ComputerControlSession implements AutoCloseable {
+         mAccessibilityProxy.clearStabilityListener();
+     }
+ 
++    public void setAccessibilityEventListener(@NonNull @CallbackExecutor Executor executor,
++            @NonNull Runnable listener) {
++        Objects.requireNonNull(executor);
++        Objects.requireNonNull(listener);
++        mAccessibilityProxy.setAccessibilityEventListener(executor, listener);
++    }
++
++    public void clearAccessibilityEventListener() {
++        mAccessibilityProxy.clearAccessibilityEventListener();
++    }
++
+     /**
+      * Sets a {@link LifecycleCallback} to be notified about the computer control session lifecycle
+      * changes.
+diff --git a/libs/computercontrol/src/com/android/extensions/computercontrol/ComputerControlSession.java b/libs/computercontrol/src/com/android/extensions/computercontrol/ComputerControlSession.java
+index 9cbc59b..b48cff0 100644
+--- a/libs/computercontrol/src/com/android/extensions/computercontrol/ComputerControlSession.java
++++ b/libs/computercontrol/src/com/android/extensions/computercontrol/ComputerControlSession.java
+@@ -557,6 +557,15 @@ public final class ComputerControlSession implements AutoCloseable {
+         mSession.clearStabilityListener();
+     }
+ 
++    public void setAccessibilityEventListener(@NonNull @CallbackExecutor Executor executor,
++            @NonNull Runnable listener) {
++        mSession.setAccessibilityEventListener(executor, listener);
++    }
++
++    public void clearAccessibilityEventListener() {
++        mSession.clearAccessibilityEventListener();
++    }
++
+     /**
+      * Sets a {@link LifecycleCallback} to be notified about the computer control session lifecycle
+      * changes.
+diff --git a/libs/computercontrol/api_extension/current.txt b/libs/computercontrol/api_extension/current.txt
+index 4646ddff2..d466de746 100644
+--- a/libs/computercontrol/api_extension/current.txt
++++ b/libs/computercontrol/api_extension/current.txt
+@@ -13,6 +13,7 @@ package com.android.extensions.computercontrol {
+ 
+   public final class ComputerControlSession implements AutoCloseable {
+     method @Deprecated public void attachNotificationInfo(int, @Nullable String);
++    method public void clearAccessibilityEventListener();
+     method public void clearLifecycleCallback();
+     method public void clearStabilityListener();
+     method public void close();
+@@ -27,6 +28,7 @@ package com.android.extensions.computercontrol {
+     method public void notifyBlocked();
+     method public void performAction(int);
+     method public void requestScreenshot(@NonNull java.util.concurrent.Executor, @NonNull android.os.OutcomeReceiver<android.media.Image, com.android.extensions.computercontrol.ComputerControlSession.ScreenshotException>, @Nullable android.os.CancellationSignal);
++    method public void setAccessibilityEventListener(@NonNull java.util.concurrent.Executor, @NonNull Runnable);
+     method public void setLifecycleCallback(@NonNull java.util.concurrent.Executor, @NonNull com.android.extensions.computercontrol.ComputerControlSession.LifecycleCallback);
+     method public void setPreviewIntent(@Nullable android.app.PendingIntent);
+     method public void setStabilityListener(@NonNull java.time.Duration, @NonNull java.util.concurrent.Executor, @NonNull com.android.extensions.computercontrol.ComputerControlSession.StabilityListener);

@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="app.alamos.agent"
+    android:versionCode="42">
+
+    <permission
+        android:name="app.alamos.agent.permission.SYSTEM_BAR"
+        android:protectionLevel="signature|privileged" />
+
+    <permission android:name="app.alamos.agent.permission.READ_RECEIPT" android:protectionLevel="signature" />
+    <permission android:name="app.alamos.agent.permission.PROBE" android:protectionLevel="signature" />
+    <uses-permission android:name="app.alamos.agent.permission.READ_RECEIPT" />
+
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAPTURE_AUDIO_HOTWORD" />
+    <uses-permission android:name="android.permission.ACCESS_COMPUTER_CONTROL" />
+    <uses-permission android:name="android.permission.EXECUTE_APP_FUNCTIONS_SYSTEM" />
+    <uses-permission android:name="android.permission.DISCOVER_APP_FUNCTIONS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+    <uses-permission android:name="android.permission.REAL_GET_TASKS" />
+    <uses-permission android:name="android.permission.GET_ROLE_HOLDERS" />
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <uses-permission android:name="android.permission.READ_WIFI_CREDENTIAL" />
+    <uses-permission android:name="android.permission.GET_ACCOUNTS_PRIVILEGED" />
+    <uses-permission android:name="android.permission.INTERACT_ACROSS_USERS" />
+    <uses-permission android:name="android.permission.READ_PRIVILEGED_PHONE_STATE" />
+    <uses-permission android:name="android.permission.STATUS_BAR" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application android:icon="@drawable/app_icon" android:label="@string/app_name"
+        android:allowBackup="false"
+        android:networkSecurityConfig="@xml/planner_network"
+        android:usesCleartextTraffic="false">
+        <uses-library
+            android:name="com.android.extensions.computercontrol"
+            android:required="false" />
+        <activity
+            android:name=".TalkActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustNothing"
+            android:theme="@android:style/Theme.Material.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".ContextualSearchActivity"
+            android:exported="true"
+            android:permission="android.permission.ACCESS_CONTEXTUAL_SEARCH"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/ContextualSearchTheme"
+            android:windowSoftInputMode="adjustNothing">
+            <intent-filter>
+                <action android:name="android.app.contextualsearch.action.LAUNCH_CONTEXTUAL_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".SpeechSettingsActivity" android:exported="false"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+        <activity android:name=".ExternalRequestActivity"
+            android:exported="true" android:permission="android.permission.DUMP"
+            android:excludeFromRecents="true" android:taskAffinity=""
+            android:theme="@android:style/Theme.Material.Light.Dialog.Alert" />
+        <activity android:name=".probe.HiddenSettingsProbe" android:exported="false"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+            android:permission="app.alamos.agent.permission.PROBE" />
+        <activity android:name=".probe.LaneProbe" android:exported="false"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+            android:permission="app.alamos.agent.permission.PROBE" />
+        <activity android:name=".probe.FunctionProbe" android:exported="false"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+            android:permission="app.alamos.agent.permission.PROBE" />
+        <service android:name=".RunService" android:exported="false" />
+        <receiver android:name=".RunNoticeReceiver" android:exported="false" />
+        <service
+            android:name=".AlamosVoiceInteractionService"
+            android:stopWithTask="false"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/voice_interaction" />
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".AlamosSessionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION" />
+        <service
+            android:name=".BarLinkService"
+            android:exported="true"
+            android:permission="app.alamos.agent.permission.SYSTEM_BAR" />
+        <service
+            android:name=".AlamosRecognitionService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".AlamosNotificationListener"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

@@ -1,0 +1,13 @@
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -15,6 +15,9 @@ TARGET_SCREEN_DENSITY := 440
+ 
+ # Kernel
+ TARGET_KERNEL_CONFIG += vendor/xiaomi/cepheus.config
++# The SM8150 kernel selects Clang's ARM target only with a cross prefix.
++TARGET_KERNEL_ADDITIONAL_FLAGS += CROSS_COMPILE=aarch64-linux-gnu- \
++    CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+ 
+ # Properties
+ TARGET_VENDOR_PROP += $(DEVICE_PATH)/vendor.prop

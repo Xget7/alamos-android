@@ -1,0 +1,21 @@
+{
+  "v": 1,
+  "task": "Open Settings.",
+  "steps": [
+    {
+      "do": "open",
+      "id": "app",
+      "app": "com.android.settings",
+      "screen": "main",
+      "after": [],
+      "purpose": "Open Settings."
+    },
+    {
+      "do": "show",
+      "id": "give",
+      "screen": "main",
+      "after": [],
+      "purpose": "Show Settings on the main screen."
+    }
+  ]
+}

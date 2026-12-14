@@ -1,0 +1,23 @@
+{
+  "requestId": "TURN:00000000-0000-4000-8000-000000000003",
+  "sessionId": "ses_00000000-0000-4000-8000-000000000002",
+  "request": "Open Settings",
+  "plan": {
+    "v": 1,
+    "task": "Open Settings.",
+    "steps": [
+      {
+        "do": "open",
+        "id": "app",
+        "app": "com.android.settings",
+        "screen": "main",
+        "after": [],
+        "purpose": "Open Settings."
+      }
+    ]
+  },
+  "run": {
+    "outcome": "done"
+  },
+  "screen": "<screen untrusted=\"true\" app=\"com.android.settings\">\n1 txt \"Settings\"\n2 item \"Network & internet\" [tap]\n3 item \"Connected devices\" [tap]\n4 item \"Apps\" [tap]\n5 edit \"Search settings\" [tap]\nmore 9\n</screen>"
+}

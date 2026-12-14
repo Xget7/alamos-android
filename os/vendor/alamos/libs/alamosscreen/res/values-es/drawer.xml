@@ -1,0 +1,7 @@
+<resources>
+    <string name="drawer_home">Inicio</string>
+    <string name="drawer_chats">Chats</string>
+    <string name="drawer_new">Nuevo</string>
+    <string name="drawer_settings">Ajustes</string>
+    <string name="task_message_alamos">Escribí un mensaje</string>
+</resources>

@@ -1,0 +1,814 @@
+diff --git a/Android.bp b/Android.bp
+index 7b36dbb..8f7331a 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -21,6 +21,7 @@ android_app {
+     min_sdk_version: "31",
+     target_sdk_version: "34",
+     static_libs: [
++        "alamos_app_functions",
+         "androidx.annotation_annotation",
+         "androidx.collection_collection",
+         "androidx.arch.core_core-common",
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index c2d1927..47ebe96 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -104,6 +104,21 @@
+             android:taskAffinity=""
+             android:theme="@android:style/Theme.NoDisplay" />
+ 
++        <service
++            android:name=".alamosfunctions.ClockFunctions"
++            android:exported="true"
++            android:permission="android.permission.BIND_APP_FUNCTION_SERVICE">
++            <property
++                android:name="android.app.appfunctions.v2"
++                android:value="app_functions_v2.xml" />
++            <property
++                android:name="android.app.appfunctions.schema"
++                android:value="app_functions_schema.xsd" />
++            <intent-filter>
++                <action android:name="android.app.appfunctions.AppFunctionService" />
++            </intent-filter>
++        </service>
++
+         <!-- ============================================================== -->
+         <!-- AlarmClock API components.                                     -->
+         <!-- ============================================================== -->
+diff --git a/assets/app_functions_schema.xsd b/assets/app_functions_schema.xsd
+new file mode 100644
+index 0000000..1f52ef8
+--- /dev/null
++++ b/assets/app_functions_schema.xsd
+@@ -0,0 +1,124 @@
++<?xml version="1.0" encoding="UTF-8"?><!--
++  Copyright 2025 The Android Open Source Project
++
++  Licensed under the Apache License, Version 2.0 (the "License");
++  you may not use this file except in compliance with the License.
++  You may obtain a copy of the License at
++
++       http://www.apache.org/licenses/LICENSE-2.0
++
++  Unless required by applicable law or agreed to in writing, software
++  distributed under the License is distributed on an "AS IS" BASIS,
++  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++  See the License for the specific language governing permissions and
++  limitations under the License.
++  -->
++
++<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
++
++    <!--
++    This file lists down the current schema for representing metadata for an AppFunction
++    as understood by the AppSearch indexer.
++
++    Rules to modify this file:
++
++    1. Legacy properties of AppFunctionStaticMetadata should not be removed/renamed/modified.
++
++    2. Self referencing document schemas like AppFunctionDataTypeMetadata can not be indexed or
++       tokenized.
++
++    3. Refer to AppSearchSchema class for deciding the right value of attributes like
++       cardinality, indexingType, tokenizerType, etc. These can differ based on the type of
++       property.
++    -->
++
++    <!-- Definition for AppFunctionDataTypeMetadataDocument -->
++    <xs:documentType name="AppFunctionNamedDataTypeMetadataDocument">
++        <xs:element name="name" cardinality="2" type="xs:string" />
++        <xs:element name="dataTypeMetadata" cardinality="2"
++            type="appfn:AppFunctionDataTypeMetadataDocument" />
++    </xs:documentType>
++
++    <!-- Definition for AppFunctionDataTypeMetadataDocument -->
++    <xs:documentType name="AppFunctionDataTypeMetadataDocument">
++        <xs:element name="type" cardinality="3" type="xs:long" />
++        <xs:element name="itemType" cardinality="2"
++            type="appfn:AppFunctionDataTypeMetadataDocument" />
++        <xs:element name="properties" cardinality="1"
++            type="appfn:AppFunctionNamedDataTypeMetadataDocument" />
++        <xs:element name="allOf" cardinality="1" type="appfn:AppFunctionDataTypeMetadataDocument" />
++        <xs:element name="oneOf" cardinality="1" type="appfn:AppFunctionDataTypeMetadataDocument" />
++        <xs:element name="required" cardinality="1" type="xs:string" />
++        <xs:element name="dataTypeReference" cardinality="2" type="xs:string" />
++        <xs:element name="isNullable" cardinality="2" type="xs:boolean" />
++        <xs:element name="objectQualifiedName" cardinality="2" type="xs:string" />
++        <xs:element name="description" cardinality="2" type="xs:string" />
++        <xs:element name="enumValues" cardinality="1" type="xs:string" />
++    </xs:documentType>
++
++    <!-- Definition for AppFunctionParameterMetadataDocument -->
++    <xs:documentType name="AppFunctionParameterMetadataDocument">
++        <xs:element name="name" cardinality="2" type="xs:string" />
++        <xs:element name="isRequired" cardinality="2" type="xs:boolean" />
++        <xs:element name="dataTypeMetadata" cardinality="2"
++            type="appfn:AppFunctionDataTypeMetadataDocument" />
++        <xs:element name="description" cardinality="2" type="xs:string" />
++    </xs:documentType>
++
++    <!-- Definition for AppFunctionResponseMetadataDocument -->
++    <xs:documentType name="AppFunctionResponseMetadataDocument">
++        <xs:element name="isNullable" cardinality="2" type="xs:boolean" />
++        <xs:element name="valueType" cardinality="2"
++            type="appfn:AppFunctionDataTypeMetadataDocument" />
++        <xs:element name="description" cardinality="2" type="xs:string" />
++    </xs:documentType>
++
++    <!-- Definition for AppFunctionDeprecationMetadataDocument -->
++    <xs:documentType name="AppFunctionDeprecationMetadataDocument">
++        <xs:element name="message" cardinality="2" type="xs:string" />
++    </xs:documentType>
++
++    <!-- Definition for AppFunctionComponentMetadataDocument -->
++    <xs:documentType name="AppFunctionComponentMetadataDocument">
++        <xs:element name="dataTypes" cardinality="1"
++            type="appfn:AppFunctionNamedDataTypeMetadataDocument" />
++        <xs:element name="mobileApplicationQualifiedId" cardinality="2" joinableValueType="1"
++            type="xs:string" />
++        <xs:element name="packageName" cardinality="2" indexingType="1" tokenizerType="2"
++            type="xs:string" />
++    </xs:documentType>
++
++    <!-- Definition for AppFunctionStaticMetadata -->
++    <xs:documentType name="AppFunctionStaticMetadata">
++        <!-- Start of legacy properties. These should not be removed/renamed/modified to maintain
++        compatibility with legacy document schema defined in platform.-->
++        <xs:element name="functionId" cardinality="2" indexingType="1" tokenizerType="2"
++            type="xs:string" />
++        <xs:element name="packageName" cardinality="2" indexingType="1" tokenizerType="2"
++            type="xs:string" />
++        <xs:element name="schemaName" cardinality="2" indexingType="1" tokenizerType="2"
++            type="xs:string" />
++        <xs:element name="schemaVersion" cardinality="2" indexingType="1" type="xs:long" />
++        <xs:element name="schemaCategory" cardinality="2" indexingType="1" tokenizerType="2"
++            type="xs:string" />
++        <xs:element name="enabledByDefault" cardinality="2" type="xs:boolean" />
++        <xs:element name="restrictCallersWithExecuteAppFunctions" cardinality="2"
++            type="xs:boolean" />
++        <xs:element name="displayNameStringRes" cardinality="2" type="xs:long" />
++        <xs:element name="mobileApplicationQualifiedId" cardinality="2" joinableValueType="1"
++            type="xs:string" />
++        <!-- End of legacy properties.-->
++
++        <xs:element name="description" cardinality="2" type="xs:string" />
++        <xs:element name="parameters" cardinality="1"
++            type="appfn:AppFunctionParameterMetadataDocument" />
++        <xs:element name="response" cardinality="2"
++            type="appfn:AppFunctionResponseMetadataDocument" />
++        <xs:element name="deprecation" cardinality="2"
++            type="appfn:AppFunctionDeprecationMetadataDocument" />
++        <xs:element name="alamosStandard" cardinality="2" type="xs:long" />
++        <xs:element name="alamosClass" cardinality="2" type="xs:string" />
++        <xs:element name="alamosFor" cardinality="2" type="xs:string" />
++        <xs:element name="alamosShows" cardinality="2" type="xs:boolean" />
++    </xs:documentType>
++</xs:schema>
+diff --git a/assets/app_functions_v2.xml b/assets/app_functions_v2.xml
+new file mode 100644
+index 0000000..a6419b0
+--- /dev/null
++++ b/assets/app_functions_v2.xml
+@@ -0,0 +1,228 @@
++<?xml version="1.0" encoding="utf-8"?>
++<appfunctions>
++    <appfunction>
++        <id>listAlarms</id>
++        <functionId>listAlarms</functionId>
++        <enabledByDefault>true</enabledByDefault>
++        <alamosStandard>1</alamosStandard>
++        <alamosClass>read</alamosClass>
++        <description>Lists the alarms of the Clock app with their time, repeat days, label and on state.</description>
++        <response>
++            <id>listAlarms/response</id>
++            <isNullable>false</isNullable>
++            <description>The alarms as JSON items with id, time, days, label and on.</description>
++            <valueType>
++                <id>listAlarms/response/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </valueType>
++        </response>
++    </appfunction>
++    <appfunction>
++        <id>setAlarm</id>
++        <functionId>setAlarm</functionId>
++        <enabledByDefault>true</enabledByDefault>
++        <alamosStandard>1</alamosStandard>
++        <alamosClass>reversible</alamosClass>
++        <description>Adds an alarm to the Clock app at the given time and turns it on.</description>
++        <parameters>
++            <id>setAlarm/parameters/time</id>
++            <name>time</name>
++            <isRequired>true</isRequired>
++            <description>The time of the alarm. Format: HH:MM on the 24-hour clock.</description>
++            <dataTypeMetadata>
++                <id>setAlarm/parameters/time/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <parameters>
++            <id>setAlarm/parameters/days</id>
++            <name>days</name>
++            <isRequired>false</isRequired>
++            <description>The days on which the alarm repeats. Format: one or more of the listed values, with a comma between them (mon,tue,wed,thu,fri,sat,sun).</description>
++            <dataTypeMetadata>
++                <id>setAlarm/parameters/days/type</id>
++                <type>8</type>
++                <isNullable>true</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <parameters>
++            <id>setAlarm/parameters/label</id>
++            <name>label</name>
++            <isRequired>false</isRequired>
++            <description>The label of the alarm. Format: text of 1 to 2000 characters.</description>
++            <dataTypeMetadata>
++                <id>setAlarm/parameters/label/type</id>
++                <type>8</type>
++                <isNullable>true</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <response>
++            <id>setAlarm/response</id>
++            <isNullable>false</isNullable>
++            <description>The alarm as JSON with id, time, days, label and on.</description>
++            <valueType>
++                <id>setAlarm/response/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </valueType>
++        </response>
++    </appfunction>
++    <appfunction>
++        <id>setAlarmOn</id>
++        <functionId>setAlarmOn</functionId>
++        <enabledByDefault>true</enabledByDefault>
++        <alamosStandard>1</alamosStandard>
++        <alamosClass>reversible</alamosClass>
++        <description>Turns one alarm of the Clock app on or off.</description>
++        <parameters>
++            <id>setAlarmOn/parameters/id</id>
++            <name>id</name>
++            <isRequired>true</isRequired>
++            <description>The id of the alarm. Format: an id that a function of this app returned.</description>
++            <dataTypeMetadata>
++                <id>setAlarmOn/parameters/id/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <parameters>
++            <id>setAlarmOn/parameters/on</id>
++            <name>on</name>
++            <isRequired>true</isRequired>
++            <description>Whether the alarm is on. Format: true or false.</description>
++            <dataTypeMetadata>
++                <id>setAlarmOn/parameters/on/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <response>
++            <id>setAlarmOn/response</id>
++            <isNullable>false</isNullable>
++            <description>The alarm as JSON with id, time, days, label and on.</description>
++            <valueType>
++                <id>setAlarmOn/response/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </valueType>
++        </response>
++    </appfunction>
++    <appfunction>
++        <id>deleteAlarm</id>
++        <functionId>deleteAlarm</functionId>
++        <enabledByDefault>true</enabledByDefault>
++        <alamosStandard>1</alamosStandard>
++        <alamosClass>irreversible</alamosClass>
++        <description>Deletes one alarm of the Clock app and its next alarm instance.</description>
++        <parameters>
++            <id>deleteAlarm/parameters/id</id>
++            <name>id</name>
++            <isRequired>true</isRequired>
++            <description>The id of the alarm. Format: an id that a function of this app returned.</description>
++            <dataTypeMetadata>
++                <id>deleteAlarm/parameters/id/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <response>
++            <id>deleteAlarm/response</id>
++            <isNullable>false</isNullable>
++            <description>The deleted alarm as JSON with id and deleted.</description>
++            <valueType>
++                <id>deleteAlarm/response/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </valueType>
++        </response>
++    </appfunction>
++    <appfunction>
++        <id>startTimer</id>
++        <functionId>startTimer</functionId>
++        <enabledByDefault>true</enabledByDefault>
++        <alamosStandard>1</alamosStandard>
++        <alamosClass>reversible</alamosClass>
++        <description>Adds a timer to the Clock app with the given length in seconds and starts it.</description>
++        <parameters>
++            <id>startTimer/parameters/seconds</id>
++            <name>seconds</name>
++            <isRequired>true</isRequired>
++            <description>The length of the timer in seconds, from 1 to 86400. Format: a whole number.</description>
++            <dataTypeMetadata>
++                <id>startTimer/parameters/seconds/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <parameters>
++            <id>startTimer/parameters/label</id>
++            <name>label</name>
++            <isRequired>false</isRequired>
++            <description>The label of the timer. Format: text of 1 to 2000 characters.</description>
++            <dataTypeMetadata>
++                <id>startTimer/parameters/label/type</id>
++                <type>8</type>
++                <isNullable>true</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <response>
++            <id>startTimer/response</id>
++            <isNullable>false</isNullable>
++            <description>The timer as JSON with id, seconds, label and state.</description>
++            <valueType>
++                <id>startTimer/response/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </valueType>
++        </response>
++    </appfunction>
++    <appfunction>
++        <id>listTimers</id>
++        <functionId>listTimers</functionId>
++        <enabledByDefault>true</enabledByDefault>
++        <alamosStandard>1</alamosStandard>
++        <alamosClass>read</alamosClass>
++        <description>Lists the timers of the Clock app with their length, remaining time, label and state.</description>
++        <response>
++            <id>listTimers/response</id>
++            <isNullable>false</isNullable>
++            <description>The timers as JSON items with id, seconds, left, label and state.</description>
++            <valueType>
++                <id>listTimers/response/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </valueType>
++        </response>
++    </appfunction>
++    <appfunction>
++        <id>deleteTimer</id>
++        <functionId>deleteTimer</functionId>
++        <enabledByDefault>true</enabledByDefault>
++        <alamosStandard>1</alamosStandard>
++        <alamosClass>irreversible</alamosClass>
++        <description>Deletes one timer of the Clock app.</description>
++        <parameters>
++            <id>deleteTimer/parameters/id</id>
++            <name>id</name>
++            <isRequired>true</isRequired>
++            <description>The id of the timer. Format: an id that a function of this app returned.</description>
++            <dataTypeMetadata>
++                <id>deleteTimer/parameters/id/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </dataTypeMetadata>
++        </parameters>
++        <response>
++            <id>deleteTimer/response</id>
++            <isNullable>false</isNullable>
++            <description>The deleted timer as JSON with id and deleted.</description>
++            <valueType>
++                <id>deleteTimer/response/type</id>
++                <type>8</type>
++                <isNullable>false</isNullable>
++            </valueType>
++        </response>
++    </appfunction>
++</appfunctions>
+diff --git a/assets/alamos_functions.json b/assets/alamos_functions.json
+new file mode 100644
+index 0000000..68830d1
+--- /dev/null
++++ b/assets/alamos_functions.json
+@@ -0,0 +1,66 @@
++{
++  "standard": 1,
++  "functions": [
++    {
++      "id": "listAlarms",
++      "class": "read",
++      "does": "Lists the alarms of the Clock app with their time, repeat days, label and on state.",
++      "returns": "The alarms as JSON items with id, time, days, label and on."
++    },
++    {
++      "id": "setAlarm",
++      "class": "reversible",
++      "does": "Adds an alarm to the Clock app at the given time and turns it on.",
++      "params": [
++        {"name": "time", "format": "time", "required": true, "does": "The time of the alarm."},
++        {"name": "days", "format": "choice", "many": true, "choices": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "does": "The days on which the alarm repeats."},
++        {"name": "label", "format": "text", "does": "The label of the alarm."}
++      ],
++      "returns": "The alarm as JSON with id, time, days, label and on."
++    },
++    {
++      "id": "setAlarmOn",
++      "class": "reversible",
++      "does": "Turns one alarm of the Clock app on or off.",
++      "params": [
++        {"name": "id", "format": "id", "required": true, "does": "The id of the alarm."},
++        {"name": "on", "format": "bool", "required": true, "does": "Whether the alarm is on."}
++      ],
++      "returns": "The alarm as JSON with id, time, days, label and on."
++    },
++    {
++      "id": "deleteAlarm",
++      "class": "irreversible",
++      "does": "Deletes one alarm of the Clock app and its next alarm instance.",
++      "params": [
++        {"name": "id", "format": "id", "required": true, "does": "The id of the alarm."}
++      ],
++      "returns": "The deleted alarm as JSON with id and deleted."
++    },
++    {
++      "id": "startTimer",
++      "class": "reversible",
++      "does": "Adds a timer to the Clock app with the given length in seconds and starts it.",
++      "params": [
++        {"name": "seconds", "format": "int", "required": true, "does": "The length of the timer in seconds, from 1 to 86400."},
++        {"name": "label", "format": "text", "does": "The label of the timer."}
++      ],
++      "returns": "The timer as JSON with id, seconds, label and state."
++    },
++    {
++      "id": "listTimers",
++      "class": "read",
++      "does": "Lists the timers of the Clock app with their length, remaining time, label and state.",
++      "returns": "The timers as JSON items with id, seconds, left, label and state."
++    },
++    {
++      "id": "deleteTimer",
++      "class": "irreversible",
++      "does": "Deletes one timer of the Clock app.",
++      "params": [
++        {"name": "id", "format": "id", "required": true, "does": "The id of the timer."}
++      ],
++      "returns": "The deleted timer as JSON with id and deleted."
++    }
++  ]
++}
+diff --git a/src/com/android/deskclock/alamosfunctions/AlarmFunctions.java b/src/com/android/deskclock/alamosfunctions/AlarmFunctions.java
+new file mode 100644
+index 0000000..031ce7e
+--- /dev/null
++++ b/src/com/android/deskclock/alamosfunctions/AlarmFunctions.java
+@@ -0,0 +1,190 @@
++package com.android.deskclock.alamosfunctions;
++
++import android.content.ContentResolver;
++import android.content.Context;
++
++import app.alamos.functions.Args;
++import app.alamos.functions.Failure;
++import app.alamos.functions.Reply;
++
++import com.android.deskclock.alarms.AlarmStateManager;
++import com.android.deskclock.data.DataModel;
++import com.android.deskclock.data.Weekdays;
++import com.android.deskclock.provider.Alarm;
++import com.android.deskclock.provider.AlarmInstance;
++
++import java.time.LocalTime;
++import java.util.ArrayList;
++import java.util.Calendar;
++import java.util.List;
++import java.util.Locale;
++
++final class AlarmFunctions {
++
++    static final String LIST_ALARMS = "listAlarms";
++    static final String SET_ALARM = "setAlarm";
++    static final String SET_ALARM_ON = "setAlarmOn";
++    static final String DELETE_ALARM = "deleteAlarm";
++
++    private static final String PARAM_TIME = "time";
++    private static final String PARAM_DAYS = "days";
++    private static final String PARAM_LABEL = "label";
++    private static final String PARAM_ID = "id";
++    private static final String PARAM_ON = "on";
++
++    private static final String KEY_ID = "id";
++    private static final String KEY_TIME = "time";
++    private static final String KEY_DAYS = "days";
++    private static final String KEY_LABEL = "label";
++    private static final String KEY_ON = "on";
++    private static final String KEY_DELETED = "deleted";
++
++    private static final String DAY_MONDAY = "mon";
++    private static final String DAY_TUESDAY = "tue";
++    private static final String DAY_WEDNESDAY = "wed";
++    private static final String DAY_THURSDAY = "thu";
++    private static final String DAY_FRIDAY = "fri";
++    private static final String DAY_SATURDAY = "sat";
++    private static final String DAY_SUNDAY = "sun";
++
++    private static final String[] DAY_NAMES = {
++            DAY_MONDAY, DAY_TUESDAY, DAY_WEDNESDAY, DAY_THURSDAY,
++            DAY_FRIDAY, DAY_SATURDAY, DAY_SUNDAY,
++    };
++
++    private static final int[] DAY_CALENDAR = {
++            Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY,
++            Calendar.FRIDAY, Calendar.SATURDAY, Calendar.SUNDAY,
++    };
++
++    private static final String DAY_SEPARATOR = ",";
++    private static final String TIME_FORMAT = "%02d:%02d";
++    private static final String NO_LABEL = "";
++    private static final String NO_ALARM = "The Clock app has no alarm with the id %s.";
++    private static final String NO_DAY = "The Clock app cannot repeat an alarm on the day %s.";
++    private static final String NOT_DELETED = "The Clock app did not delete the alarm.";
++
++    private final Context context;
++
++    AlarmFunctions(Context context) {
++        this.context = context.getApplicationContext();
++    }
++
++    Reply list(Args args) {
++        final List<Alarm> alarms = Alarm.getAlarms(resolver(), null);
++        final List<Reply> items = new ArrayList<>();
++        for (Alarm alarm : alarms) {
++            items.add(reply(alarm));
++        }
++        return Reply.items(items);
++    }
++
++    Reply set(Args args) throws Failure {
++        final LocalTime time = args.time(PARAM_TIME);
++        final Alarm alarm = new Alarm(time.getHour(), time.getMinute());
++        alarm.daysOfWeek = weekdays(args.list(PARAM_DAYS));
++        alarm.label = args.text(PARAM_LABEL, NO_LABEL);
++        alarm.enabled = true;
++        Alarm.addAlarm(resolver(), alarm);
++        schedule(alarm);
++        return reply(alarm);
++    }
++
++    Reply setOn(Args args) throws Failure {
++        final Alarm alarm = find(args.text(PARAM_ID));
++        alarm.enabled = args.flag(PARAM_ON, false);
++        Alarm.updateAlarm(resolver(), alarm);
++        AlarmStateManager.deleteAllInstances(context, alarm.id);
++        if (alarm.enabled) {
++            schedule(alarm);
++        }
++        return reply(alarm);
++    }
++
++    Reply delete(Args args) throws Failure {
++        final String id = args.text(PARAM_ID);
++        final Alarm alarm = find(id);
++        AlarmStateManager.deleteAllInstances(context, alarm.id);
++        if (!Alarm.deleteAlarm(resolver(), alarm.id)) {
++            throw Failure.failed(NOT_DELETED);
++        }
++        return Reply.of()
++                .put(KEY_ID, Long.toString(alarm.id))
++                .put(KEY_DELETED, true);
++    }
++
++    private void schedule(Alarm alarm) {
++        final AlarmInstance instance =
++                alarm.createInstanceAfter(DataModel.getDataModel().getCalendar());
++        final AlarmInstance added = AlarmInstance.addInstance(resolver(), instance);
++        AlarmStateManager.registerInstance(context, added, true);
++    }
++
++    private Alarm find(String id) throws Failure {
++        final Alarm alarm = Alarm.getAlarm(resolver(), alarmId(id));
++        if (alarm == null) {
++            throw Failure.notFound(String.format(Locale.US, NO_ALARM, id));
++        }
++        return alarm;
++    }
++
++    private static long alarmId(String id) throws Failure {
++        try {
++            return Long.parseLong(id);
++        } catch (NumberFormatException error) {
++            throw Failure.notFound(String.format(Locale.US, NO_ALARM, id));
++        }
++    }
++
++    private static Weekdays weekdays(List<String> names) throws Failure {
++        final int[] days = new int[names.size()];
++        for (int index = 0; index < days.length; index++) {
++            days[index] = calendarDay(names.get(index));
++        }
++        return Weekdays.fromCalendarDays(days);
++    }
++
++    private static int calendarDay(String name) throws Failure {
++        for (int index = 0; index < DAY_NAMES.length; index++) {
++            if (DAY_NAMES[index].equals(name)) {
++                return DAY_CALENDAR[index];
++            }
++        }
++        throw Failure.invalid(String.format(Locale.US, NO_DAY, name));
++    }
++
++    private static Reply reply(Alarm alarm) {
++        final Reply reply = Reply.of()
++                .put(KEY_ID, Long.toString(alarm.id))
++                .put(KEY_TIME, timeText(alarm));
++        if (alarm.daysOfWeek.isRepeating()) {
++            reply.put(KEY_DAYS, daysText(alarm.daysOfWeek));
++        }
++        if (!alarm.label.isEmpty()) {
++            reply.put(KEY_LABEL, alarm.label);
++        }
++        return reply.put(KEY_ON, alarm.enabled);
++    }
++
++    private static String timeText(Alarm alarm) {
++        return String.format(Locale.US, TIME_FORMAT, alarm.hour, alarm.minutes);
++    }
++
++    private static String daysText(Weekdays weekdays) {
++        final StringBuilder text = new StringBuilder();
++        for (int index = 0; index < DAY_NAMES.length; index++) {
++            if (!weekdays.isBitOn(DAY_CALENDAR[index])) {
++                continue;
++            }
++            if (text.length() > 0) {
++                text.append(DAY_SEPARATOR);
++            }
++            text.append(DAY_NAMES[index]);
++        }
++        return text.toString();
++    }
++
++    private ContentResolver resolver() {
++        return context.getContentResolver();
++    }
++}
+diff --git a/src/com/android/deskclock/alamosfunctions/ClockFunctions.java b/src/com/android/deskclock/alamosfunctions/ClockFunctions.java
+new file mode 100644
+index 0000000..37dbbb4
+--- /dev/null
++++ b/src/com/android/deskclock/alamosfunctions/ClockFunctions.java
+@@ -0,0 +1,20 @@
++package com.android.deskclock.alamosfunctions;
++
++import app.alamos.functions.service.AlamosFunctionService;
++import app.alamos.functions.service.Registry;
++
++public final class ClockFunctions extends AlamosFunctionService {
++
++    @Override
++    protected void register(Registry registry) {
++        final AlarmFunctions alarms = new AlarmFunctions(this);
++        final TimerFunctions timers = new TimerFunctions();
++        registry.add(AlarmFunctions.LIST_ALARMS, alarms::list);
++        registry.addOnMain(AlarmFunctions.SET_ALARM, alarms::set);
++        registry.add(AlarmFunctions.SET_ALARM_ON, alarms::setOn);
++        registry.add(AlarmFunctions.DELETE_ALARM, alarms::delete);
++        registry.addOnMain(TimerFunctions.START_TIMER, timers::start);
++        registry.addOnMain(TimerFunctions.LIST_TIMERS, timers::list);
++        registry.addOnMain(TimerFunctions.DELETE_TIMER, timers::delete);
++    }
++}
+diff --git a/src/com/android/deskclock/alamosfunctions/TimerFunctions.java b/src/com/android/deskclock/alamosfunctions/TimerFunctions.java
+new file mode 100644
+index 0000000..d18af63
+--- /dev/null
++++ b/src/com/android/deskclock/alamosfunctions/TimerFunctions.java
+@@ -0,0 +1,112 @@
++package com.android.deskclock.alamosfunctions;
++
++import app.alamos.functions.Args;
++import app.alamos.functions.Failure;
++import app.alamos.functions.Reply;
++
++import com.android.deskclock.data.DataModel;
++import com.android.deskclock.data.Timer;
++
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Locale;
++
++final class TimerFunctions {
++
++    static final String START_TIMER = "startTimer";
++    static final String LIST_TIMERS = "listTimers";
++    static final String DELETE_TIMER = "deleteTimer";
++
++    private static final String PARAM_SECONDS = "seconds";
++    private static final String PARAM_LABEL = "label";
++    private static final String PARAM_ID = "id";
++
++    private static final String KEY_ID = "id";
++    private static final String KEY_SECONDS = "seconds";
++    private static final String KEY_LEFT = "left";
++    private static final String KEY_LABEL = "label";
++    private static final String KEY_STATE = "state";
++    private static final String KEY_DELETED = "deleted";
++
++    private static final String NO_LABEL = "";
++    private static final String LENGTH_RANGE =
++            "The length of the timer must be from 1 to 86400 seconds.";
++    private static final String NO_TIMER = "The Clock app has no timer with the id %s.";
++    private static final String NOT_DELETED = "The Clock app did not delete the timer.";
++
++    private static final long MILLIS_PER_SECOND = 1000L;
++    private static final int MIN_SECONDS = 1;
++    private static final int MAX_SECONDS = 86400;
++    private static final boolean DELETE_AFTER_USE = false;
++
++    Reply start(Args args) throws Failure {
++        final int seconds = args.whole(PARAM_SECONDS, 0);
++        if (seconds < MIN_SECONDS || seconds > MAX_SECONDS) {
++            throw Failure.invalid(LENGTH_RANGE);
++        }
++        final DataModel dataModel = DataModel.getDataModel();
++        final Timer timer = dataModel.addTimer(seconds * MILLIS_PER_SECOND,
++                args.text(PARAM_LABEL, NO_LABEL), DELETE_AFTER_USE);
++        dataModel.startTimer(timer);
++        final Timer started = dataModel.getTimer(timer.getId());
++        return Reply.of()
++                .put(KEY_ID, Integer.toString(started.getId()))
++                .put(KEY_SECONDS, started.getLength() / MILLIS_PER_SECOND)
++                .put(KEY_LABEL, started.getLabel())
++                .put(KEY_STATE, state(started));
++    }
++
++    Reply list(Args args) {
++        final List<Timer> timers = DataModel.getDataModel().getTimers();
++        final List<Reply> items = new ArrayList<>();
++        for (Timer timer : timers) {
++            items.add(item(timer));
++        }
++        return Reply.items(items);
++    }
++
++    Reply delete(Args args) throws Failure {
++        final String id = args.text(PARAM_ID);
++        final DataModel dataModel = DataModel.getDataModel();
++        final Timer timer = dataModel.getTimer(timerId(id));
++        if (timer == null) {
++            throw Failure.notFound(String.format(Locale.US, NO_TIMER, id));
++        }
++        dataModel.removeTimer(timer);
++        if (dataModel.getTimer(timer.getId()) != null) {
++            throw Failure.failed(NOT_DELETED);
++        }
++        return Reply.of()
++                .put(KEY_ID, Integer.toString(timer.getId()))
++                .put(KEY_DELETED, true);
++    }
++
++    private static int timerId(String id) throws Failure {
++        try {
++            return Integer.parseInt(id);
++        } catch (NumberFormatException error) {
++            throw Failure.notFound(String.format(Locale.US, NO_TIMER, id));
++        }
++    }
++
++    private static Reply item(Timer timer) {
++        return Reply.of()
++                .put(KEY_ID, Integer.toString(timer.getId()))
++                .put(KEY_SECONDS, timer.getTotalLength() / MILLIS_PER_SECOND)
++                .put(KEY_LEFT, left(timer))
++                .put(KEY_LABEL, timer.getLabel())
++                .put(KEY_STATE, state(timer));
++    }
++
++    private static long left(Timer timer) {
++        final long remaining = timer.getRemainingTime();
++        if (remaining <= 0) {
++            return 0;
++        }
++        return (remaining + MILLIS_PER_SECOND - 1) / MILLIS_PER_SECOND;
++    }
++
++    private static String state(Timer timer) {
++        return timer.getState().name().toLowerCase(Locale.US);
++    }
++}

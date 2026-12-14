@@ -1,0 +1,4 @@
+# Lunch release "cur" inherits aosp_current, an alias of cp2a.
+# This adds the AlamOS flag values to that config; it replaces none of its own.
+name: "cp2a"
+aconfig_value_sets: "aconfig_value_set-vendor_alamos_release-cp2a"

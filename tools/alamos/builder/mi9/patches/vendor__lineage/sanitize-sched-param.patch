@@ -1,0 +1,14 @@
+diff --git a/tools/clean_headers.sh b/tools/clean_headers.sh
+--- a/tools/clean_headers.sh
++++ b/tools/clean_headers.sh
+@@ -7,3 +7,10 @@
+     "$1/usr/include/asm/signal.h" \
+     "$1/usr/include/asm-generic/signal.h" \
+     "$1/usr/include/linux/eventpoll.h"
++
++# Bionic declares sched_param in <sched.h>. Legacy kernels also export it.
++# Remove that declaration from the Android userspace copy. Keep sched_attr.
++sched_types="$1/usr/include/linux/sched/types.h"
++if [[ -f "$sched_types" ]]; then
++    sed -i '/^struct sched_param {$/,/^};$/d' "$sched_types"
++fi

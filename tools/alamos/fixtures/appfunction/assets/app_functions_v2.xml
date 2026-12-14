@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appfunctions>
+    <appfunction>
+        <id>saveNote</id>
+        <functionId>saveNote</functionId>
+        <enabledByDefault>true</enabledByDefault>
+        <alamosStandard>1</alamosStandard>
+        <alamosClass>reversible</alamosClass>
+        <description>Replaces the note of the Function Note app with the given text.</description>
+        <parameters>
+            <id>saveNote/parameters/text</id>
+            <name>text</name>
+            <isRequired>true</isRequired>
+            <description>The new text of the note. Format: text of 1 to 2000 characters.</description>
+            <dataTypeMetadata>
+                <id>saveNote/parameters/text/type</id>
+                <type>8</type>
+                <isNullable>false</isNullable>
+            </dataTypeMetadata>
+        </parameters>
+        <response>
+            <id>saveNote/response</id>
+            <isNullable>false</isNullable>
+            <description>The note as JSON with text, source and saved_at.</description>
+            <valueType>
+                <id>saveNote/response/type</id>
+                <type>8</type>
+                <isNullable>false</isNullable>
+            </valueType>
+        </response>
+    </appfunction>
+    <appfunction>
+        <id>getNote</id>
+        <functionId>getNote</functionId>
+        <enabledByDefault>true</enabledByDefault>
+        <alamosStandard>1</alamosStandard>
+        <alamosClass>read</alamosClass>
+        <description>Reads the note of the Function Note app.</description>
+        <response>
+            <id>getNote/response</id>
+            <isNullable>false</isNullable>
+            <description>The note as JSON with text, source and saved_at.</description>
+            <valueType>
+                <id>getNote/response/type</id>
+                <type>8</type>
+                <isNullable>false</isNullable>
+            </valueType>
+        </response>
+    </appfunction>
+</appfunctions>

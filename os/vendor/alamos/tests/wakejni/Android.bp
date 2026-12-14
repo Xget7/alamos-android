@@ -1,0 +1,27 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+android_test {
+    name: "AlamosWakeJniTests",
+    srcs: [
+        "src/**/*.kt",
+        ":alamos_wake_engine_srcs",
+    ],
+    java_resources: [":alamos_wake_model"],
+    manifest: "AndroidManifest.xml",
+    platform_apis: true,
+    compile_multilib: "64",
+    use_embedded_native_libs: true,
+    jni_libs: ["libalamos_wake_jni"],
+    libs: [
+        "android.test.runner.stubs.system",
+        "android.test.base.stubs.system",
+    ],
+    static_libs: [
+        "androidx.test.ext.junit",
+        "androidx.test.runner",
+        "junit",
+    ],
+    test_suites: ["general-tests"],
+}

@@ -1,0 +1,35 @@
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+android_library {
+    name: "alamos_placeholder",
+    srcs: ["src/**/*.kt"],
+    manifest: "AndroidManifest.xml",
+    sdk_version: "current",
+    static_libs: ["alamos_ui"],
+}
+
+android_app {
+    name: "AlamosMail",
+    manifest: "mail/AndroidManifest.xml",
+    sdk_version: "current",
+    system_ext_specific: true,
+    static_libs: ["alamos_placeholder"],
+}
+
+android_app {
+    name: "AlamosCalendar",
+    manifest: "calendar/AndroidManifest.xml",
+    sdk_version: "current",
+    system_ext_specific: true,
+    static_libs: ["alamos_placeholder"],
+}
+
+android_app {
+    name: "AlamosNotes",
+    manifest: "notes/AndroidManifest.xml",
+    sdk_version: "current",
+    system_ext_specific: true,
+    static_libs: ["alamos_placeholder"],
+}

@@ -1,0 +1,12 @@
+__pycache__/
+
+.build/
+.DS_Store
+
+# Tasks stay local; see docs/agents/work-standard.md
+.scratch/
+BOARD.md
+ROADMAP.md
+/os/vendor/alamos/apps/AlamosAgent/prebuilts/
+/os/vendor/alamos/native/alamos_wake/tests/runtime/
+/os/vendor/alamos/native/alamos_wake/tests/data/
