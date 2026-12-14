@@ -75,6 +75,10 @@ internal class PlanRunner(
         }
     }
 
+    fun browse(plan: Plan, done: (String?) -> Unit): Deadline =
+        BrowseRead(screens.screen(plan.screens.single()), plan.apps.single(),
+            plan.browse == app.alamos.agent.domain.command.Browse.COMPARE, deadlines, serial, done).start()
+
     fun readFinal(plan: Plan, step: Int? = null, done: (Screen?) -> Unit): Deadline {
         val completed = AtomicBoolean()
         val deadline = deadlines.forFinalRead {

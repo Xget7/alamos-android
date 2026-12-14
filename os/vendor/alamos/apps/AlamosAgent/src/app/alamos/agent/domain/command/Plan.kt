@@ -229,12 +229,15 @@ internal data class PlanGraph(val nodes: List<StepNode>) {
 
 internal enum class VisualRole(val wire: String) { DEVICE("device"), QWEN("qwen") }
 
+internal enum class Browse { COMPARE, INSPECT }
+
 internal data class Plan(
     val version: Int,
     val steps: List<Step>,
     val graph: PlanGraph = PlanGraph.chain(steps),
     val task: String? = null,
     val visual: VisualRole? = null,
+    val browse: Browse? = null,
 ) {
     init {
         require(graph.nodes.size == steps.size)

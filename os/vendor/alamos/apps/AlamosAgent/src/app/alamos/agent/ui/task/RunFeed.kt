@@ -186,6 +186,7 @@ internal class RunFeed(
         val session = opened.session
         val record = opened.task
         if (running || (session == null && record == null)) return false
+        runs.discardBrowse()
         val chatId = session?.id ?: ChatLinks.sessionOf(record?.id.orEmpty())
         if (session != null) turns.openSession(chatId) else turns.newSession(ChatLinks.taskOf(chatId))
         accepted = null
@@ -228,6 +229,7 @@ internal class RunFeed(
     }
 
     private fun renew() {
+        runs.discardBrowse()
         val taskId = history.current?.id ?: UUID.randomUUID().toString()
         turns.newSession(taskId)
         chat = ChatLinks.sessionOf(taskId)
@@ -297,6 +299,7 @@ internal class RunFeed(
     }
 
     fun stop() {
+        runs.discardBrowse()
         turns.cancel()
         stopRun(card)
     }
@@ -310,6 +313,7 @@ internal class RunFeed(
     }
 
     fun close() {
+        runs.discardBrowse()
         if (runs.running) return
         if (!running) return clear()
         stopRun(card)
@@ -323,6 +327,7 @@ internal class RunFeed(
     }
 
     private fun forget() {
+        runs.discardBrowse()
         turn = null
         held = null
         accepted = null
@@ -434,6 +439,7 @@ internal class RunFeed(
     }
 
     private fun stopTask(): Boolean {
+        if (runs.discardBrowse()) return true
         val target = card?.takeIf { runs.running || it.checking != null } ?: return false
         stopRun(target)
         return true
@@ -466,6 +472,11 @@ internal class RunFeed(
             if (outcome != null && key != null) history.ended(key, outcome, progress.reached)
             when {
                 outcome == null -> Unit
+                plan.browse != null && outcome == RunOutcome.Done -> {
+                    val result = progress.observations?.let { CheckResult.Confirmed(it) }
+                        ?: CheckResult.Unchecked("No readable results. The app session ended.")
+                    report(next, TaskEnd.Ran(outcome, result))
+                }
                 check != null && request != null && outcome == RunOutcome.Done -> verify(check, next, request, progress)
                 else -> report(next, TaskEnd.Ran(outcome, null, progress.finalScreen.takeIf { outcome is RunOutcome.Failed }))
             }

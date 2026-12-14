@@ -33,6 +33,8 @@ internal class RunControl(
         return true
     }
 
+    fun discardBrowse() = opener.discardBrowse()
+
     fun stop() {
         active?.stop()
     }
@@ -154,6 +156,14 @@ internal class RunControl(
             progress = progress.after(event)
             if (event !is RunEvent.Ended) {
                 listener.onProgress(progress)
+            } else if (event.outcome == RunOutcome.Done && plan.browse != null) {
+                val read = runner.browse(plan) { labels -> main.execute {
+                    if (!ended) {
+                        progress = progress.copy(observations = labels)
+                        finish()
+                    }
+                } }
+                if (ended) read.cancel() else finalRead = read
             } else if ((event.outcome == RunOutcome.Done && readFinal) || event.outcome is RunOutcome.Failed) {
                 val failed = (event.outcome as? RunOutcome.Failed)?.index
                 val read = runner.readFinal(plan, failed) { screen -> main.execute { finish(screen) } }
@@ -173,7 +183,8 @@ internal class RunControl(
             ended = true
             finalRead?.cancel()
             finalRead = null
-            opening?.close()
+            val retained = progress.observations != null && (opening as? BrowseHandle)?.park() == true
+            if (!retained) opening?.close()
             opening = null
             active = null
             listener.onProgress(progress.copy(finalScreen = screen))
