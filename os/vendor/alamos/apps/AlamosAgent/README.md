@@ -77,6 +77,8 @@ The executor runs a checked plan of the command language on the hidden screen, o
    Each answer runs like a repair step, and the executor checks the `reach` step again after each answer; the step ends only when its goal shows, and `done` does not end it.
    The class ceiling of its answers is the class of the `reach` step.
    A step gets at most five repair requests, a `reach` step at most ten, and a run at most twenty.
+   In the loop of `each_match`, each step except `tap_row` and `tap_image` gets a repair, the budget of a step starts again for each pair, and a repair answer never targets a picture that `read_images` read or a row that `read_rows` read.
+   A resumed run gets no repair.
    A `show` step is the last step of a plan and starts after each other step.
    `SessionOpener` runs it on the main thread with `handOverApplications()`, which moves the apps of that hidden screen to the main screen and closes its session.
    The runner then sends `RunEvent.Shown`, and the run ends done with no final read and no result check.

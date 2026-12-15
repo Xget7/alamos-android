@@ -949,8 +949,33 @@ class PlanRunnerTest {
         assertEquals(listOf("start 1/1", "end Failed(index=0, reason=NEEDS_CONFIRMATION, escalation=null)"), events.events)
 
         val done = FakeScreen(screenOf(txt(2, "Sent")))
-        run(done, plan(tap("Send", WrittenGoal.Gone(label("Send")), StepClass.IRREVERSIBLE)))
+        run(done, plan(tap("Send", shown("Sent"), StepClass.IRREVERSIBLE)))
         assertEquals("end Done", ends().last())
+    }
+
+    @Test
+    fun `a gone goal whose label never showed does not prove that the step ran`() {
+        val screen = FakeScreen(screenOf(txt(1, "Lyft"), button(2, "MARK EXPENSED")))
+
+        run(screen, plan(tap("Mark as expensed", WrittenGoal.Gone(label("Mark as expensed")), StepClass.REVERSIBLE)))
+
+        assertEquals(emptyList(), screen.actions.filterNot { it.startsWith("open") })
+        assertEquals(emptyList(), events.events.filter { it.startsWith("skip") || it == "end Done" })
+        assertEquals(emptyList(), journal.records.filter { it.endsWith("Skipped") })
+    }
+
+    @Test
+    fun `a gone goal holds after its label showed and the action removed it`() {
+        val screen = FakeScreen(screenOf(txt(1, "Lyft"), button(2, "MARK EXPENSED")))
+        screen.onAction = { action ->
+            if (action == "tap 2 MARK EXPENSED") screen.change(screenOf(txt(1, "Lyft"), txt(3, "Expensed")))
+            true
+        }
+
+        run(screen, plan(tap("MARK EXPENSED", WrittenGoal.Gone(label("MARK EXPENSED")), StepClass.REVERSIBLE)))
+
+        assertEquals(listOf("tap 2 MARK EXPENSED"), screen.actions)
+        assertEquals("end Done", ends().single())
     }
 
     @Test

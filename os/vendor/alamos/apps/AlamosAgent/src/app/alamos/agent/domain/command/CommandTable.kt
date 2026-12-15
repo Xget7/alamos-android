@@ -46,7 +46,8 @@ internal object CommandTable {
         "The $GOAL of reach is what the screen shows when that result is complete. When it already shows, the phone skips the step. " +
         "The local model writes one step at a time on the $SCREEN of reach, never above the ${Key.CLASS} of reach, until the $GOAL shows. " +
         "${Key.CLASS} of reach is read or reversible. Write a step that cannot be undone as its own step after reach. " +
-        "A plan with reach has no each_match and no wait_code."
+        "A plan with wait_code has no reach. In a plan with each_match, reach comes after each_match only, and it runs one time for each matched pair. " +
+        "The local model never selects a picture: tap_image selects the picture of the pair."
     private val SHOW_FLOW = "show gives the app of its $SCREEN to the user: the phone moves that app to the main screen and closes the Alamos screen. " +
         "show has no ${Key.AT} and no $GOAL. Write it one time at most, as the last step of the plan. The phone starts it after each other step is complete."
     private const val REPAIR_FLOW = "When a step does not reach its goal, the local model writes one repair step on the screen of that step, or escalate. A repair never opens another app and never has a higher class than the step. why of escalate is one of: "

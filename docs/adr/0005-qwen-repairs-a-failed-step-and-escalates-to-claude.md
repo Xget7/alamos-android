@@ -42,6 +42,7 @@ The owner asked for this on 2026-12-04.
 
 - At most five repair requests for one step, ten for a `reach` step, and twenty for one run.
   A goal that holds on the fresh read is not a repair request.
+  In the loop of `each_match`, the budget of a step starts again for each pair, and the budget of the run stays twenty ([ADR 0012](0012-the-phone-finds-controls-inside-a-match-loop.md)).
 - An approved irreversible tap can need a new control reference before dispatch.
   The old rule stopped the task even when the phone had sent no tap.
   For `not_found`, Qwen or Claude can select the same named tap with the same goal and class.
@@ -50,7 +51,9 @@ The owner asked for this on 2026-12-04.
   The WhatsApp confirmation must follow the verified recipient chat and match the original dialog.
   After dispatch, the phone never repairs that tap, even if the result is unknown.
 - Only a step on a screen gets a repair: `tap`, `type`, a gesture, `set`, `key`, `scroll`, `read_value`, `type_value` and `reach`.
-  A plan with `wait_code` or `each_match`, or a resumed run, gets no repair.
+  A plan with `wait_code`, a value transfer plan that can resume after a restart, and a resumed run get no repair.
+  In a plan with `each_match`, only the steps after `each_match` get a repair, except `tap_row` and `tap_image`, which act on the pair ([ADR 0012](0012-the-phone-finds-controls-inside-a-match-loop.md)).
+  In that loop, a repair step never targets a picture that `read_images` read or a row that `read_rows` read.
 - For all other repairs, the class ceiling is the highest class of the planned steps on the same screen, and at most `reversible`.
   For a `reach` step, the ceiling is the class of the `reach` step ([ADR 0007](0007-the-planner-names-results-and-qwen-finds-the-controls.md)).
   A tap whose label sends, deletes, empties, discards, starts a call, orders or pays gets the class `irreversible` from the class rule, so the checker refuses it.
@@ -74,5 +77,6 @@ The owner asked for this on 2026-12-04.
 ## Consequences
 
 - A run can take up to five more model calls for one step, and up to ten for a `reach` step.
+  In the loop of `each_match`, this is true for each pair, and the budget of twenty for the run is the limit of the whole loop.
 - A list or menu in a popup window is not in the screen block of the hidden screen, so a repair on such a list escalates.
 - The repair eval in the cloud service scores each answer through the Kotlin checker of this repository, so a change to the checker changes the scores.

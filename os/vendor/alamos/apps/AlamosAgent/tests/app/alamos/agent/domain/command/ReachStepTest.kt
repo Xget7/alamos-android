@@ -82,13 +82,90 @@ class ReachStepTest {
     }
 
     @Test
-    fun `reach is refused in a plan with each_match or wait_code`() {
+    fun `reach is refused in a plan with wait_code`() {
         val withCode = errors(JsonText.read(
             "{\"v\":${Language.REACH_VERSION},\"task\":\"Set an alarm\",\"steps\":[${purposed(open())},${purposed(alarm)}," +
                 "{\"do\":\"wait_code\",\"id\":\"code\",\"after\":[],\"purpose\":\"Wait for the code\"}]}",
         ))
 
         assertEquals(listOf("steps[1]" + CheckText.REACH_ALONE), withCode)
+    }
+
+    private val mercury = "app.alamos.expense.mercury"
+    private val photos = "app.alamos.expense.photos"
+    private val expense = PlanCheck({ setOf(mercury, photos) })
+    private val reachExpensed = "{\"do\":\"reach\",\"id\":\"expense\",\"goal\":{\"shown\":\"Expensed\"},\"class\":\"reversible\",\"screen\":\"bank\",\"after\":[],\"purpose\":\"Mark the transaction as expensed\"}"
+    private val loopHead = listOf(
+        "{\"do\":\"open\",\"id\":\"bank\",\"app\":\"$mercury\",\"screen\":\"bank\",\"after\":[],\"purpose\":\"Show the transactions\"}",
+        "{\"do\":\"open\",\"id\":\"gallery\",\"app\":\"$photos\",\"screen\":\"gallery\",\"after\":[],\"purpose\":\"Show the receipts\"}",
+        "{\"do\":\"read_rows\",\"id\":\"rows\",\"screen\":\"bank\",\"after\":[],\"purpose\":\"Read the transactions\"}",
+        "{\"do\":\"read_images\",\"id\":\"receipts\",\"screen\":\"gallery\",\"after\":[],\"purpose\":\"Read the receipts\"}",
+        "{\"do\":\"match\",\"id\":\"pairs\",\"rows\":\"rows\",\"images\":\"receipts\",\"after\":[],\"purpose\":\"Pair the receipts\"}",
+    )
+    private val eachMatch = "{\"do\":\"each_match\",\"id\":\"loop\",\"pairs\":\"pairs\",\"screen\":\"bank\",\"after\":[],\"purpose\":\"Do the next steps for each pair\"}"
+    private val loopBody = listOf(
+        "{\"do\":\"tap_row\",\"id\":\"detail\",\"goal\":{\"shown\":\"ATTACH RECEIPT\"},\"class\":\"read\",\"screen\":\"bank\",\"after\":[],\"purpose\":\"Open the transaction\"}",
+        "{\"do\":\"tap\",\"id\":\"picker\",\"at\":\"ATTACH RECEIPT\",\"goal\":{\"shown\":\"Select a receipt\"},\"class\":\"read\",\"screen\":\"bank\",\"after\":[],\"purpose\":\"Open the picker\"}",
+        "{\"do\":\"tap_image\",\"id\":\"attach\",\"goal\":{\"gone\":\"Select a receipt\"},\"class\":\"reversible\",\"screen\":\"bank\",\"after\":[],\"purpose\":\"Attach the receipt\"}",
+    )
+    private val back = "{\"do\":\"tap\",\"id\":\"list\",\"at\":\"BACK\",\"goal\":{\"shown\":\"SUBMIT REPORT\"},\"class\":\"read\",\"screen\":\"bank\",\"after\":[],\"purpose\":\"Go back to the list\"}"
+
+    private fun loopPlan(steps: List<String>) = JsonText.read(
+        "{\"v\":${Language.LAST_VERSION},\"task\":\"File each receipt\",\"steps\":[${steps.joinToString(",")}]}",
+    )
+
+    @Test
+    fun `reach stands in the loop body of each_match, and the receipt plan stays reconcilable`() {
+        val plan = assertIs<PlanCheckResult.Valid>(expense.check(loopPlan(loopHead + eachMatch + loopBody + reachExpensed + back))).plan
+
+        assertEquals(Step.Reach(shown("Expensed"), StepClass.REVERSIBLE), plan.steps[9])
+        assertTrue(plan.canReconcileReceipts && plan.canResume)
+        val stored = assertIs<PlanCheckResult.Valid>(expense.check(JsonText.read(JsonText.write(PlanWire.toWire(plan))))).plan
+        assertEquals(plan, stored)
+    }
+
+    @Test
+    fun `reach before each_match is refused, and a reach in the loop keeps the loop screen and an empty after list`() {
+        val before = assertIs<PlanCheckResult.Invalid>(expense.check(loopPlan(loopHead + reachExpensed.replace("\"expense\"", "\"early\"") + eachMatch + loopBody))).errors
+        val otherScreen = assertIs<PlanCheckResult.Invalid>(expense.check(loopPlan(
+            loopHead + eachMatch + loopBody + reachExpensed.replace("\"screen\":\"bank\"", "\"screen\":\"gallery\""),
+        ))).errors
+        val waits = assertIs<PlanCheckResult.Invalid>(expense.check(loopPlan(
+            loopHead + eachMatch + loopBody + reachExpensed.replace("\"after\":[]", "\"after\":[\"detail\"]"),
+        ))).errors
+
+        assertEquals(listOf("steps[5]" + CheckText.REACH_ALONE), before)
+        assertEquals(listOf("steps[9]" + CheckText.LOOP_SCREEN), otherScreen)
+        assertEquals(listOf("steps[9]" + CheckText.LOOP_SCREEN), waits)
+    }
+
+    @Test
+    fun `the loop rule names reach from version 9 on`() {
+        val found = assertIs<PlanCheckResult.Invalid>(expense.check(loopPlan(
+            loopHead + eachMatch + loopBody + "{\"do\":\"key\",\"id\":\"out\",\"key\":\"back\",\"goal\":{\"shown\":\"SUBMIT REPORT\"},\"class\":\"read\",\"screen\":\"bank\",\"after\":[],\"purpose\":\"Go back\"}",
+        ))).errors
+
+        assertEquals(listOf("steps[9]: after each_match, use tap, tap_row, tap_image, scroll and reach only."), found)
+    }
+
+    @Test
+    fun `a repair answer that selects a receipt picture is refused`() {
+        val picker = ScreenBlock.of(Screen(PackageName(mercury), listOf(
+            Element(1, Role.TXT, emptySet(), text = "Select a receipt"),
+            Element(2, Role.IMG, setOf(Flag.TAP), description = "IMG_1.jpg"),
+            Element(3, Role.BTN, setOf(Flag.TAP), text = "CANCEL"),
+        )))
+        val pictures = listOf(Label("IMG_1.jpg"), Label("IMG_2.jpg"))
+        fun answer(at: String) = expense.repair(
+            JsonText.read("{\"do\":\"tap\",\"at\":$at,\"goal\":{\"gone\":\"Select a receipt\"},\"class\":\"reversible\"}"),
+            picker, PackageName(mercury), StepClass.REVERSIBLE, repairDone = false, pictures = pictures,
+        )
+
+        val refusal = RepairCheckResult.Invalid(listOf(RepairSchema.STEP + "." + Key.AT + CheckText.RECEIPT_PICTURE))
+        assertEquals(refusal, answer("2"))
+        assertEquals(refusal, answer("\"IMG_1.jpg\""))
+        assertEquals(refusal, answer("\"IMG_2.jpg\""))
+        assertIs<RepairCheckResult.Valid>(answer("\"CANCEL\""))
     }
 
     @Test
@@ -124,6 +201,16 @@ class ReachStepTest {
         assertFalse("\"reach\"" in CommandTable.text(Language.REPAIR_VERSION))
         assertFalse(Verb.REACH in RepairSchema.verbs)
         assertFalse("\"reach\"" in JsonText.write(RepairSchema.answer))
+    }
+
+    @Test
+    fun `the table lets reach run in the loop of each_match and keeps the picture for tap_image`() {
+        val table = CommandTable.text(Language.REACH_VERSION)
+
+        assertTrue("In a plan with each_match, reach comes after each_match only, and it runs one time for each matched pair." in table, table)
+        assertTrue("The local model never selects a picture: tap_image selects the picture of the pair." in table, table)
+        assertTrue("A plan with wait_code has no reach." in table, table)
+        assertFalse("A plan with reach has no each_match" in table, table)
     }
 
     @Test

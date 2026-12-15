@@ -31,6 +31,7 @@ The parts of the decision:
 7. The class ceiling of the answers is the class of the `reach` step.
 8. A `reach` step gets at most ten requests, and a run at most twenty.
    Each value is one named constant next to the repair budget of one step.
+   A `reach` step in the loop of `each_match` gets ten requests for each pair ([ADR 0012](0012-the-phone-finds-controls-inside-a-match-loop.md)).
 9. Each rule of a repair stays: one app, no step above the ceiling, no `enter` key, no typing into a password field, and an escalation for a sign-in, a password, a permission prompt or a payment screen.
 
 We chose this for four reasons.
@@ -58,5 +59,6 @@ The owner chose this design on 2026-12-05.
 ## Consequences
 
 - A run of a `reach` step costs one Qwen call for each step that Qwen writes, and at most ten.
-- A plan with `each_match` or `wait_code` cannot have a `reach` step, because such a run gets no repair.
+- A plan with `wait_code` cannot have a `reach` step, because such a run gets no repair.
+- In a plan with `each_match`, a `reach` step stands only after `each_match`, and it runs one time for each pair ([ADR 0012](0012-the-phone-finds-controls-inside-a-match-loop.md)).
 - When no repair service is available, a `reach` step fails with `delegated` and the run ends.

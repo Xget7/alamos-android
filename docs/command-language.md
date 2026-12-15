@@ -87,6 +87,7 @@ A row with two pictures, or a picture that fits two rows, pairs with nothing.
 A row with no picture keeps its state and runs no step of the loop.
 The plan writes `read_rows` in one app, then `read_images` in a second app, then opens the first app again before `each_match`.
 A plan has one `each_match`, and the steps after it are `tap`, `tap_row`, `tap_image` or `scroll`.
+From version 9 on, a step after `each_match` can also be `reach`.
 
 `read_images` uses the local receipt OCR of the device. It fails the step when a picture gives no readable text, and the plan stops before any match.
 Each pair is then checked on the picture with the label of its total line, by the frame verifier of the run: local OCR or the cloud verifier.
@@ -316,6 +317,8 @@ The answer is one JSON object `{"step":STEP}`, and `STEP` is one of:
   - An `on` or `off` goal needs exactly one check box with that label on the screen.
   - `done` needs a tried repair step with the result `done`.
     `done` never ends a `reach` step.
+  - In the loop of `each_match`, a step never targets a picture that `read_images` read or a row that `read_rows` read.
+    Only the `tap_image` step of the plan attaches a receipt, and only the `tap_row` step opens the row of the pair.
 - `GENERATED.repair` in the backend contract holds the strict answer schema, the verb guide with a description of each verb, and the meaning of each cause.
 
 ### Version 9: the reach step
@@ -335,7 +338,10 @@ Version 9 accepts all version 8 steps and adds the `reach` step.
 - `class` is `read` or `reversible`.
   The class rule makes a `reach` step with an `on` or `off` goal `reversible`.
   The checker refuses `irreversible`: an action that cannot be undone is its own step after the `reach` step.
-- A plan with `reach` has no `each_match` and no `wait_code` step, because a run of such a plan gets no repair.
+- A plan with `wait_code` has no `reach` step, because no screen leaves the phone in a run of such a plan, and the run gets no repair.
+- In a plan with `each_match`, a `reach` step comes after `each_match` only.
+  It runs on the screen of `each_match` with an empty `after` list, one time for each pair.
+  [ADR 0012](adr/0012-the-phone-finds-controls-inside-a-match-loop.md) records why.
 - The cloud-only verbs stay cloud-only: Qwen never writes `reach`.
 
 A plan that sets a switch in an app whose screens the planner did not see:
@@ -396,13 +402,17 @@ In version 5, a `shown` goal can also name its evidence with the keys `as` and `
 | --- | --- |
 | `{"shown":L}` | At least one element has the label `L`. |
 | `{"shown":L,"as":R,"in":E}` | The app of the screen is in front. Exactly one element has the role `R` and the label `L`, and it is not disabled. Another element has the label `E`, which names the item that the step is about. |
-| `{"gone":L}` | No element has the label `L`. |
+| `{"gone":L}` | No element has the label `L`, and an element with the label `L` showed earlier in the same step. |
 | `{"on":L}` | Exactly one `chk` element has the label `L`, and it is on. |
 | `{"off":L}` | Exactly one `chk` element has the label `L`, and it is off. |
 | `{"app":P}` | The app `P` is in front of the hidden screen. |
 | `{"selected":L}` | Version 7: an element with the label `L` is selected. |
 
 - The executor checks the goal first, and skips a step whose goal already holds.
+- A `gone` goal holds only after its label showed on the screen of the lane during the same step, in the planned attempt, a retry or a repair.
+  In the loop of `each_match`, this starts again for each pair.
+  A label that never showed does not prove that the step ran, so the executor does the action of the step.
+  In a resumed receipt run, a step that the journal shows as dispatched is the only exception.
 - After the action, it checks the goal again on each screen event batch from the hidden screen.
   While the goal is pending, it also schedules a fresh read with a bounded delay.
 - A `shown` goal with evidence holds on the screen elements only.
@@ -539,6 +549,7 @@ A rejected answer goes back to Qwen with the errors of the check.
 An escalation, no answer, or the end of the repair budget fails the step.
 A failed step ends the run, and the task result carries the escalation with its kind, its cause and the tried repairs.
 A step gets at most five repair requests, a `reach` step at most ten, and a run at most twenty.
+In the loop of `each_match`, the budget of a step starts again for each pair, and the budget of the run stays twenty.
 The journal writes an `escalated` row for it, and the task line names the failure, the count of repair steps and why Qwen stopped.
 Each other running step gets the result `stopped`.
 
