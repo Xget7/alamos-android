@@ -27,6 +27,8 @@ The command language is the one language that the cloud planner and the local mo
   Claude names the result, and Qwen finds the controls on the screen, one checked step at a time.
 - From version 10 on, Claude writes a `show` step as the last step of a plan when the user continues in the app.
   The phone moves the app from its hidden screen to the main screen and closes the Alamos screen.
+- From version 11 on, Claude writes a read-only preview task that ends with `peek` before a loop on screens that it did not see.
+  The phone opens the first matched item, Qwen opens the screens that the purpose names, and the task result gives each screen to Claude.
 
 ## Plan
 
@@ -41,7 +43,7 @@ Claude writes one JSON object:
 ]}
 ```
 
-- `v` selects the command language version. Version 2 adds scrolling. Version 3 adds value transfer and test code entry. Version 4 adds the match steps. Version 5 adds the step graph. Version 6 adds the `call` step. Version 7 adds the gestures, the keys, the range level and the `selected` goal. Version 8 adds the repair answer of Qwen. Version 9 adds the `reach` step. Version 10 adds the `show` step.
+- `v` selects the command language version. Version 2 adds scrolling. Version 3 adds value transfer and test code entry. Version 4 adds the match steps. Version 5 adds the step graph. Version 6 adds the `call` step. Version 7 adds the gestures, the keys, the range level and the `selected` goal. Version 8 adds the repair answer of Qwen. Version 9 adds the `reach` step. Version 10 adds the `show` step. Version 11 adds the `peek` step.
 - `steps` is a flat list.
   The executor gives each step its number in the list.
 - In versions 1 to 4, the steps run in list order on one hidden screen.
@@ -385,6 +387,59 @@ A plan that ends with the app in the hands of the user:
 ]}
 ```
 
+### Version 11: the peek step
+
+Version 11 accepts all version 10 steps and adds the `peek` step.
+[ADR 0013](adr/0013-a-peek-task-shows-claude-one-matched-item-before-the-loop.md) records why.
+
+| Step | What the executor does |
+| --- | --- |
+| `{"do":"peek","id":I,"pairs":M,"screen":S,"after":[...],"purpose":P}` | Opens the first matched item of the `match` step `M`, lets Qwen open the screens that `P` names, goes back to the list, and gives each screen in the task result. |
+
+- `peek` has no `at`, no `goal` and no `class`; its class is `read`.
+- `pairs` names a `match` step, and `S` is the screen that shows the rows of that step, as for `each_match`.
+- `peek` is the last step of the plan.
+  A plan with `peek` has no `each_match`, no `wait_code` and no `show`.
+- Each step of a plan with `peek` is `open`, `read_rows`, `read_images`, `match`, a `tap` of the class `read`, or `peek`.
+  The checker refuses each other step, and each `tap` of a higher class.
+- When no pair matched, the step ends with the result done and opens nothing.
+- The executor taps the row of the first pair with the row logic of `tap_row` and the class `read`.
+  The tap is complete when the row label is gone or the screen changed.
+  When the tap does not open the row, the run fails, and no repair runs.
+- Then Qwen gets the `peek` step, the cause `delegated` and the screen block, at most three times.
+  Qwen writes one step of the class `read`, or `done`, or `escalate`.
+  `done` and `escalate` end the look.
+  The checker refuses a picture of `read_images` and a row of `read_rows`.
+- Then the executor presses the back key until the row of the first pair shows again.
+  It presses the key at most one time for each forward step, plus one time.
+  When the list does not show again, the step still ends with the result done.
+- The phone asks for no result check after `peek`, because the run changes nothing.
+- The task result has the status `confirmed`, an evidence line, and the field `screen`.
+  The field `screen` has each kept screen block under a heading line `Screen <n> of <count>: <what>`.
+  `<what>` is `the list` for the first block, and `after <verb> "<label>"` for each later block.
+  The field stays at or below 6000 characters; the phone removes the last screens first, and the evidence line says how many it removed.
+
+A preview of one transaction and its receipt picker:
+
+```json
+{"v":11,"task":"Look at one transaction and its receipt picker.","steps":[
+ {"do":"open","id":"bank","app":"app.alamos.expense.mercury","screen":"bank","after":[],"purpose":"Open the bank app."},
+ {"do":"open","id":"gallery","app":"app.alamos.expense.photos","screen":"gallery","after":[],"purpose":"Open the photos."},
+ {"do":"read_rows","id":"rows","screen":"bank","after":[],"purpose":"Read the transactions."},
+ {"do":"read_images","id":"receipts","screen":"gallery","after":[],"purpose":"Read the receipts."},
+ {"do":"match","id":"pairs","rows":"rows","images":"receipts","after":[],"purpose":"Pair the receipts with the transactions."},
+ {"do":"peek","id":"look","pairs":"pairs","screen":"bank","after":[],"purpose":"Open the first matched transaction and its receipt picker."}
+]}
+```
+
+The task result of that plan:
+
+```json
+{"status":"confirmed",
+ "evidence":"Previewed the first of 4 pairs in 3 screens. Nothing changed.",
+ "screen":"Screen 1 of 3: the list\n<screen ...>...</screen>\nScreen 2 of 3: after tap_row \"Lyft  Nov 23  $18.40\"\n<screen ...>...</screen>\nScreen 3 of 3: after tap \"ATTACH RECEIPT\"\n<screen ...>...</screen>"}
+```
+
 ### Target `at`
 
 - A number names an element of the screen snapshot that the writer received.
@@ -584,6 +639,7 @@ For a `call` step:
 4. A run that starts again with the same ID does not repeat a call that it dispatched; the step fails with `EFFECT_UNKNOWN`.
 
 The executor sets the deadline of a step from its verb: `open` 10 s, `tap` 5 s, `type` 3 s, `call` 10 s, `long_press`, `double_tap`, `swipe`, `drag` and `key` 5 s, `set` 3 s, `reach` and `show` 5 s.
+`peek` has no deadline of its own: the row tap, each step of Qwen and each back key press have the deadline of their verb.
 No model writes a time.
 Only the platform adapter keeps the time, and the executor drops an expired event that comes after the step ended.
 
@@ -621,6 +677,7 @@ It makes:
    | `toward` of `swipe` and `key` of `key` | Version 7 only; one of the listed words |
    | `class` of `reach` | Version 9 only; `read` or `reversible` |
    | `show` | Version 10 only; the last step of the plan |
+   | `peek` | Version 11 only; the last step of a plan of `read` steps, with no `each_match`, `wait_code` or `show` |
    | `app` | An installed package |
    | `function` of `call` | Version 6 only; 1 to 200 characters, published by the app |
    | `args` of `call` | At most 16; each name one time |

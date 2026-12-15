@@ -23,6 +23,8 @@ internal object CheckText {
     const val NEEDS_CLASS = ": needs read, reversible or irreversible."
     val REACH_CLASS = Verb.REACH.classes.joinToString(" or ", ": needs ", ". Write a step that cannot be undone as its own step after the reach step.") { it.wire }
     const val SHOW_LAST = ": show is the last step of the plan. It gives the app to the user, so no step can follow it."
+    const val PEEK_LAST = ": peek is the last step of the plan. Write the steps that change the app in the next task."
+    val PEEK_READ_ONLY = Verb.PREVIEW.dropLast(1).joinToString(", ", ": a plan with peek has only ", " and ${Verb.PREVIEW.last().wire} steps, each of the class read.") { it.wire }
     const val REACH_ALONE = ": a plan with wait_code has no reach step, and in a plan with each_match a reach step comes after each_match."
     const val SHOWS_TARGET = ": shows the target of the tap, so it holds before the tap and the step is skipped. Name a label that only the next screen shows."
     const val ORDER_OR_PAY_REFUSED = ": this plan cannot have a step that orders or pays."

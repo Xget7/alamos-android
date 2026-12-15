@@ -162,6 +162,8 @@ The phone sends each result as a `tool` message with the same `tool_call_id`:
 | `browser_open`, `browser_follow` | The read result. |
 
 The `start_task` status is `confirmed`, `not_confirmed`, `failed`, `stopped`, `consent_declined`, `rejected` or `running`.
+The phone cuts `reason`, `evidence` and `screen` to 3000 characters.
+After a `peek` plan, `screen` gives each kept screen under a line `Screen <n> of <count>: <what>`, and it can have up to 6000 characters, the limit of the cloud service.
 
 #### Plan rules
 

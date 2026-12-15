@@ -68,6 +68,8 @@ import app.alamos.task.SummaryResult
 import app.alamos.task.TaskEntry
 import app.alamos.task.TaskState
 import app.alamos.task.TaskStatus
+import app.alamos.agent.domain.command.ResultKind
+import app.alamos.agent.domain.executor.Preview
 import java.util.concurrent.Executor
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -809,6 +811,36 @@ class RunFeedTest {
 
         assertEquals(0, checks)
         assertEquals(listOf<TaskEnd>(TaskEnd.Ran(RunOutcome.Done, null, calls = mapOf(0 to FunctionOutcome.Returned("Buy milk")))), ends)
+        assertEquals(TaskStatus.DONE, states.last()?.status)
+    }
+
+    @Test
+    fun `a run that ends with peek gives the preview to the planner, with no final check`() {
+        var checks = 0
+        val checker = ResultCheck { _, _, _, _, _ ->
+            checks++
+            Planning {}
+        }
+        val peeks = Plan(
+            Language.PEEK_VERSION,
+            listOf(Step.Open(settings), Step.Match, Step.Peek),
+            PlanGraph(
+                listOf(
+                    StepNode("launch", purpose = "Open Settings"),
+                    StepNode("pairs", screen = null, purpose = "Pair the rows"),
+                    StepNode("look", after = setOf(0), inputs = mapOf(ResultKind.PAIRS to 1), purpose = "Open the first item"),
+                ),
+            ),
+            "Look at the first item",
+        )
+        val feed = feed(Screen(settings, emptyList()), checker)
+        feed.observe(::keep)
+        feed.ask(request("Look at the first item"))
+        startTask(peeks)
+        drain()
+
+        assertEquals(0, checks)
+        assertEquals(listOf<TaskEnd>(TaskEnd.Ran(RunOutcome.Done, null, preview = Preview(0, emptyList(), listShown = true))), ends)
         assertEquals(TaskStatus.DONE, states.last()?.status)
     }
 

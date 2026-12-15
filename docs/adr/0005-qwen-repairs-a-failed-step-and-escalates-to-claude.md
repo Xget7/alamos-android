@@ -77,6 +77,7 @@ The owner asked for this on 2026-12-04.
 ## Consequences
 
 - A run can take up to five more model calls for one step, and up to ten for a `reach` step.
+  A `peek` step uses the same service to look at the screens of one matched item, with the class ceiling `read` and at most three calls ([ADR 0013](0013-a-peek-task-shows-claude-one-matched-item-before-the-loop.md)).
   In the loop of `each_match`, this is true for each pair, and the budget of twenty for the run is the limit of the whole loop.
 - A list or menu in a popup window is not in the screen block of the hidden screen, so a repair on such a list escalates.
 - The repair eval in the cloud service scores each answer through the Kotlin checker of this repository, so a change to the checker changes the scores.

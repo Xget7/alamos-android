@@ -11,7 +11,8 @@ internal object Language {
     const val REPAIR_VERSION = 8
     const val REACH_VERSION = 9
     const val SHOW_VERSION = 10
-    const val LAST_VERSION = 10
+    const val PEEK_VERSION = 11
+    const val LAST_VERSION = 11
     const val NAME_PATTERN = "[a-z][a-z0-9_]{0,${Limits.MAX_NAME - 1}}"
     const val ARGUMENT_PATTERN = "[A-Za-z][A-Za-z0-9_]{0,${Limits.MAX_ARGUMENT_NAME - 1}}"
     const val PACKAGE_PATTERN = "[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"
@@ -128,6 +129,7 @@ internal enum class Verb(
     KEY("key", listOf(Key.DO, Key.KEY, Key.GOAL, Key.CLASS), Writer.entries.toSet(), 5_000L, sinceVersion = Language.GESTURE_VERSION),
     REACH("reach", listOf(Key.DO, Key.GOAL, Key.CLASS), setOf(Writer.CLOUD), 5_000L, sinceVersion = Language.REACH_VERSION),
     SHOW("show", listOf(Key.DO), setOf(Writer.CLOUD), 5_000L, sinceVersion = Language.SHOW_VERSION),
+    PEEK("peek", listOf(Key.DO), setOf(Writer.CLOUD), null, sinceVersion = Language.PEEK_VERSION, reads = listOf(ResultKind.PAIRS)),
     DONE("done", listOf(Key.DO), setOf(Writer.LOCAL), null, sinceVersion = Language.REPAIR_VERSION),
     ESCALATE("escalate", listOf(Key.DO, Key.WHY), setOf(Writer.LOCAL), null);
 
@@ -142,6 +144,8 @@ internal enum class Verb(
     }
 
     companion object {
+        val PREVIEW: List<Verb> get() = listOf(OPEN, READ_ROWS, READ_IMAGES, MATCH, TAP, PEEK)
+
         fun forVersion(version: Int): List<Verb> {
             require(version in Language.versions)
             return entries.filter { it.sinceVersion <= version }

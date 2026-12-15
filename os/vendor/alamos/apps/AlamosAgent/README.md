@@ -84,6 +84,13 @@ The executor runs a checked plan of the command language on the hidden screen, o
    The runner then sends `RunEvent.Shown`, and the run ends done with no final read and no result check.
    The task state of that run says `onMainScreen`, so the Alamos screen closes; a task that `RunFeed` restores from the history does not say it.
    A `show` step that fails gets no repair and ends the run with `action_failed`.
+   A `peek` step is the last step of a read-only preview plan.
+   It taps the row of the first matched pair, and the tap needs a screen change.
+   Then it asks `StepRepair` at most three times (`Preview.LOOKS`) with the class ceiling `read`, and `done` or `escalate` ends the look.
+   Then it presses the back key until the row shows again, at most one time for each forward step plus one (`Preview.EXTRA_BACK_PRESSES`).
+   The runner sends `RunEvent.Previewed` with the kept screen blocks, and the run ends done with no result check.
+   `ToolResults.previewed` gives those blocks to the planner under `Screen <n> of <count>` heading lines, at most `ToolText.MAX_TURN_TOOL_RESULT_CHARS` characters.
+   When no pair matched, the step ends done and opens nothing; when the row tap fails, the run fails.
    A lost app, an escalation, no answer or the end of the budget fails the step and ends the run, and the task result carries the escalation with its kind, cause and tried repairs.
    The journal writes an `escalated` row, and the task line names the failure, the count of repair steps and why Qwen stopped.
    After a failed run, it reads the screen one more time, and the task result gives that failure screen to the planner.

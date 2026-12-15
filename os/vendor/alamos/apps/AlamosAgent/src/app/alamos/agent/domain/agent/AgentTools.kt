@@ -10,6 +10,7 @@ import app.alamos.agent.domain.command.PlanCheckResult
 import app.alamos.agent.domain.command.Step
 import app.alamos.agent.domain.command.VisualRole
 import app.alamos.agent.domain.executor.FailureReason
+import app.alamos.agent.domain.executor.Preview
 import app.alamos.agent.domain.executor.RunOutcome
 import app.alamos.agent.domain.executor.RunWire
 import app.alamos.agent.domain.function.FunctionList
@@ -55,6 +56,7 @@ internal sealed interface TaskEnd {
         val check: CheckResult?,
         val screen: Screen? = null,
         val calls: Map<Int, FunctionOutcome> = emptyMap(),
+        val preview: Preview? = null,
     ) : TaskEnd
 
     data class Refused(val reason: String) : TaskEnd
@@ -72,7 +74,7 @@ internal fun ToolResults.ended(end: TaskEnd): String = when (end) {
     is TaskEnd.Refused -> task(TaskResultStatus.REJECTED, reason = end.reason)
     TaskEnd.Declined -> task(TaskResultStatus.CONSENT_DECLINED)
     is TaskEnd.Ran -> when (val outcome = end.outcome) {
-        RunOutcome.Done -> when (val check = end.check) {
+        RunOutcome.Done -> end.preview?.let { previewed(it, end.calls) } ?: when (val check = end.check) {
             null -> task(TaskResultStatus.CONFIRMED, calls = end.calls)
             is CheckResult.Confirmed -> task(TaskResultStatus.CONFIRMED, evidence = check.summary, calls = end.calls)
             is CheckResult.NotConfirmed -> task(TaskResultStatus.NOT_CONFIRMED, evidence = check.summary, calls = end.calls)

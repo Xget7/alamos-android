@@ -227,7 +227,7 @@ class PlanRunnerTest {
                 is RunEvent.StepStarted -> "start ${event.index + 1}/${event.total}"
                 is RunEvent.StepSkipped -> "skip ${event.index + 1}"
                 is RunEvent.StepDone -> "done ${event.index + 1}"
-                is RunEvent.ScreenAction, is RunEvent.Called, is RunEvent.Shown -> return
+                is RunEvent.ScreenAction, is RunEvent.Called, is RunEvent.Shown, is RunEvent.Previewed -> return
                 is RunEvent.Matched -> "matched ${event.count.matched}/${event.count.rows}"
                 is RunEvent.Ended -> "end ${event.outcome}"
             }

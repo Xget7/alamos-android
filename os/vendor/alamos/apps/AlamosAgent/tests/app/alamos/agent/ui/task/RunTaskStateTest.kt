@@ -110,6 +110,13 @@ class RunTaskStateTest {
     }
 
     @Test
+    fun `a peek look shows as an Executor activity row that changes nothing`() {
+        val state = state(RunProgress(reached = 1, outcome = null, screenActions = mapOf(1 to StepRepair.PREVIEW_ACTIVITY)))
+
+        assertEquals("Executor is looking at the screens in Settings", state.step)
+    }
+
+    @Test
     fun `a reach step names its result, shows the agent at work and has a plain cause when it fails`() {
         val reach = Plan(Language.REACH_VERSION, listOf(Step.Open(settings), Step.Reach(WrittenGoal.On(Label("Wi-Fi")), StepClass.REVERSIBLE)))
 

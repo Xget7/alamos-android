@@ -50,6 +50,13 @@ internal object CommandTable {
         "The local model never selects a picture: tap_image selects the picture of the pair."
     private val SHOW_FLOW = "show gives the app of its $SCREEN to the user: the phone moves that app to the main screen and closes the Alamos screen. " +
         "show has no ${Key.AT} and no $GOAL. Write it one time at most, as the last step of the plan. The phone starts it after each other step is complete."
+    private val PEEK_FLOW = "peek opens the first matched item of the match step that ${Key.PAIRS} names, on the $SCREEN that shows the rows. " +
+        "Then the local model opens the screens that the ${Key.PURPOSE} of peek names, with steps of the class read only. " +
+        "peek changes nothing. The phone goes back to the list and gives each screen that it saw in the task result, under a line such as Screen 2 of 3: after tap_row. " +
+        "Write peek as the last step of a plan that has only " + Verb.PREVIEW.dropLast(1).joinToString(", ") { it.wire } +
+        " and ${Verb.PEEK.wire} steps, each of the class read. " +
+        "When the steps after each_match act on screens that no screen block showed, first start a task that ends with peek. " +
+        "Then start the task with each_match, with the labels of those screens for ${Key.AT} and ${Key.GOAL}."
     private const val REPAIR_FLOW = "When a step does not reach its goal, the local model writes one repair step on the screen of that step, or escalate. A repair never opens another app and never has a higher class than the step. why of escalate is one of: "
 
     private fun placeholders(version: Int) = mapOf(
@@ -107,6 +114,7 @@ internal object CommandTable {
         if (Verb.SET in verbs) add(GESTURE_FLOW)
         if (Verb.REACH in verbs) add(REACH_FLOW)
         if (Verb.SHOW in verbs) add(SHOW_FLOW)
+        if (Verb.PEEK in verbs) add(PEEK_FLOW)
         if (version >= Language.REPAIR_VERSION) {
             add(REPAIR_FLOW + Cause.forVersion(version).joinToString("; ") { "${it.wire}: ${it.meaning}" } + ".")
         }

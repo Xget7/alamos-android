@@ -459,7 +459,7 @@ internal class RunFeed(
     private fun run(next: Card, runId: String?, consent: TaskConsent = TaskConsent.NONE): Boolean {
         val request = next.request
         val plan = next.plan
-        val check = checker.takeIf { request != null && Step.WaitCode !in plan.steps && plan.screens.isNotEmpty() && !plan.endsOnMainScreen }
+        val check = checker.takeIf { request != null && Step.WaitCode !in plan.steps && plan.screens.isNotEmpty() && !plan.endsOnMainScreen && !plan.previews }
         val key = request?.id?.key
         if (key != null) {
             history.planned(key, PlannedRun(runId ?: key, plan, next.presentation))
@@ -478,7 +478,13 @@ internal class RunFeed(
                     report(next, TaskEnd.Ran(outcome, result))
                 }
                 check != null && request != null && outcome == RunOutcome.Done -> verify(check, next, request, progress)
-                else -> report(next, TaskEnd.Ran(outcome, null, progress.finalScreen.takeIf { outcome is RunOutcome.Failed }))
+                else -> report(
+                    next,
+                    TaskEnd.Ran(
+                        outcome, null, progress.finalScreen.takeIf { outcome is RunOutcome.Failed },
+                        preview = progress.preview.takeIf { outcome == RunOutcome.Done },
+                    ),
+                )
             }
             if (card === next) render()
         }

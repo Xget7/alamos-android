@@ -23,6 +23,7 @@ internal data class RunProgress(
     val calls: Map<Int, FunctionOutcome> = emptyMap(),
     val observations: String? = null,
     val shown: Boolean = false,
+    val preview: Preview? = null,
 ) {
     fun after(event: RunEvent): RunProgress = when (event) {
         is RunEvent.StepStarted -> (active + event.index).let { copy(reached = it.min(), active = it) }
@@ -32,6 +33,7 @@ internal data class RunProgress(
         is RunEvent.Matched -> copy(matches = event.count)
         is RunEvent.Called -> copy(calls = calls + (event.index to event.outcome))
         is RunEvent.Shown -> copy(shown = true)
+        is RunEvent.Previewed -> copy(preview = event.preview)
         is RunEvent.Ended -> copy(outcome = event.outcome, active = emptySet(), screenActions = emptyMap())
     }
 

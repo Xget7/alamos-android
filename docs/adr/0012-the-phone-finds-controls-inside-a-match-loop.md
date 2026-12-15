@@ -52,6 +52,7 @@ The owner chose this design on 2026-12-14.
 - **Two planning stages: a first task opens one matched item and returns its screen, then Claude plans the loop.**
   Rejected: it costs one more Claude round and one more run for each task with `each_match`.
   The screen of the first item does not prove the screens of the other items, because a detail screen can show other controls for an item in another state.
+  [ADR 0013](0013-a-peek-task-shows-claude-one-matched-item-before-the-loop.md) later adds this preview as a choice of the planner, only for a loop on screens that no screen block showed, because the goals of such a loop were wrong in the live trials.
 
 ## Consequences
 

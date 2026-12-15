@@ -62,3 +62,4 @@ The owner chose this design on 2026-12-05.
 - A plan with `wait_code` cannot have a `reach` step, because such a run gets no repair.
 - In a plan with `each_match`, a `reach` step stands only after `each_match`, and it runs one time for each pair ([ADR 0012](0012-the-phone-finds-controls-inside-a-match-loop.md)).
 - When no repair service is available, a `reach` step fails with `delegated` and the run ends.
+- Before a loop on screens that it did not see, Claude can start a preview task that ends with `peek`, and then write the goals of the loop with labels that it saw ([ADR 0013](0013-a-peek-task-shows-claude-one-matched-item-before-the-loop.md)).

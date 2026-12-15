@@ -16,7 +16,7 @@ internal object RepairSchema {
         Verb.DRAG to "Move the element of at onto the element of to, such as the hand of a clock dial onto a number.",
         Verb.SET to "Move the slider or range control of at to level. The screen block shows level=N range=A..B for that control.",
         Verb.KEY to "Press the back key or the enter key. Enter can send a form, so it needs irreversible.",
-        Verb.DONE to "The repair steps that already ran with the result done reached the purpose of the failed step. The phone ends the failed step and continues the plan. done never ends a reach step: the phone ends a reach step when its goal shows.",
+        Verb.DONE to "The repair steps that already ran with the result done reached the purpose of the failed step. The phone ends the failed step and continues the plan. done never ends a reach step: the phone ends a reach step when its goal shows. For a peek step, answer done when the screens that its purpose names showed. done ends the look, and the phone goes back to the list.",
         Verb.ESCALATE to "Stop and give the step back to the planner, with why as the cause.",
     )
 

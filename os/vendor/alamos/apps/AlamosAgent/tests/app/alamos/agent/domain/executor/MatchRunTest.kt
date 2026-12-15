@@ -204,7 +204,7 @@ class MatchRunTest {
                 is RunEvent.Matched -> events += "matched ${event.count.matched}/${event.count.rows}"
                 is RunEvent.Ended -> events += "end ${event.outcome}"
                 is RunEvent.StepStarted -> if (event.step is Step.Tap) events += "start ${event.index + 1} ${(event.step as Step.Tap).at.label}"
-                is RunEvent.StepDone, is RunEvent.StepSkipped, is RunEvent.Called, is RunEvent.Shown -> Unit
+                is RunEvent.StepDone, is RunEvent.StepSkipped, is RunEvent.Called, is RunEvent.Shown, is RunEvent.Previewed -> Unit
             }
         }
         val run = PlanRunner(phone, timers, writer, serial, MemoryPendingTransfers(), traceLine = trace).run("run", plan, listener)
