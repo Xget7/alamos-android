@@ -16,6 +16,7 @@ internal data class Element(
     val name: String? = null,
     val verticalCenter: Int? = null,
     val height: Int? = null,
+    val searchInput: Boolean = false,
 ) {
     val fullLabel: String? = ownLabel() ?: joinedLabel()
 

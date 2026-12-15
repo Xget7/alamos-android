@@ -60,6 +60,19 @@ internal class SqliteJournal(private val database: JournalDatabase) : Journal {
         database.insert(JournalSchema.TABLE, values)
     }
 
+    override fun observe(step: JournalStep, event: String, requestId: String?, nodes: Int?) {
+        val detail = JSONObject().put("event", event).putOpt("requestId", requestId).putOpt("nodes", nodes)
+        database.insert(JournalSchema.TABLE, ContentValues().apply {
+            put(JournalSchema.AT, System.currentTimeMillis())
+            put(JournalSchema.RUN, step.runId)
+            put(JournalSchema.VERSION, step.version)
+            put(JournalSchema.STEP, step.number)
+            put(JournalSchema.APP, step.app?.name)
+            put(JournalSchema.KIND, "observation")
+            put(JournalSchema.DETAIL, detail.toString())
+        })
+    }
+
     override fun dispatched(runId: String): Set<Int> = database.access { db ->
         db.query(JournalSchema.TABLE, arrayOf(JournalSchema.STEP), "${JournalSchema.RUN} = ? AND ${JournalSchema.KIND} = ?",
             arrayOf(runId, JournalSchema.BEFORE), null, null, null).use { rows ->

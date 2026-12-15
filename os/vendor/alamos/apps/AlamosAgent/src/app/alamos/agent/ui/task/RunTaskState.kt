@@ -59,13 +59,14 @@ internal class RunTaskState(private val strings: RunStrings, private val labels:
                 ReadNavigation.BACKWARD -> RunText.EXECUTOR_BACKWARD
                 ReadNavigation.READ -> RunText.EXECUTOR_READ
                 ReadNavigation.CONTINUE -> RunText.EXECUTOR_CONTINUE
+                StepRepair.SUPERVISION -> RunText.SUPERVISING
                 StepRepair.ACTIVITY -> RunText.EXECUTOR_REPAIRING
                 StepRepair.REACH_ACTIVITY -> RunText.EXECUTOR_REACHING
                 else -> RunText.EXECUTOR_CHOOSING
             }
             return strings(action, appOf(plan, index))
         }
-        val snapshots = progress.stepFrames.map { frame ->
+        val results = progress.stepFrames.map { frame ->
             val status = when (val result = frame.result) {
                 StepResult.Done -> strings(RunText.STEP_DONE)
                 StepResult.DoneLate -> strings(RunText.STEP_DONE_LATE)
@@ -80,6 +81,14 @@ internal class RunTaskState(private val strings: RunStrings, private val labels:
                 StepResult.Done, StepResult.DoneLate, StepResult.Reconciled -> TaskStatus.DONE
             }
             StepSnapshot(frame.number, texts[frame.index], status, frame.jpeg, outcome)
+        }
+        val snapshots = buildList {
+            progress.stepFrames.forEachIndexed { i, frame ->
+                frame.target?.let {
+                    add(StepSnapshot(size, texts[frame.index], strings(RunText.TAP_TARGET), it, TaskStatus.RUNNING))
+                }
+                add(results[i].copy(number = size))
+            }
         }
         return TaskState(
             title = title,
@@ -97,7 +106,7 @@ internal class RunTaskState(private val strings: RunStrings, private val labels:
                 ScreenProgress(
                     appOf(plan, index).ifEmpty { lane.name },
                     active?.let(::activity).takeIf { progress.outcome == null },
-                    snapshots.getOrNull(last),
+                    results.getOrNull(last),
                 )
             },
             observedSteps = if (plan.screens.size > 1) buildMap {
@@ -374,7 +383,7 @@ internal class RunTaskState(private val strings: RunStrings, private val labels:
 }
 
 internal enum class RunText {
-    EXECUTOR_BACK, EXECUTOR_FORWARD, EXECUTOR_BACKWARD, EXECUTOR_READ, EXECUTOR_CONTINUE, EXECUTOR_REPAIRING, EXECUTOR_REACHING, EXECUTOR_CHOOSING,
+    EXECUTOR_BACK, EXECUTOR_FORWARD, EXECUTOR_BACKWARD, EXECUTOR_READ, EXECUTOR_CONTINUE, EXECUTOR_REPAIRING, SUPERVISING, TAP_TARGET, EXECUTOR_REACHING, EXECUTOR_CHOOSING,
     OPEN,
     SELECT,
     SCROLL_TO,

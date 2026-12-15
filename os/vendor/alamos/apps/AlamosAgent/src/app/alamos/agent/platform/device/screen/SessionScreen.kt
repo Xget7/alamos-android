@@ -1,6 +1,10 @@
 package app.alamos.agent.platform.device.screen
 
+import app.alamos.agent.domain.executor.AppSearch
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Rect
 import android.media.Image
 import android.os.Bundle
@@ -141,6 +145,20 @@ internal class SessionScreen(
         }
     }
 
+    private fun searchInput(node: AccessibilityNodeInfo): Boolean {
+        val name = node.viewIdResourceName?.substringAfterLast('/') ?: return false
+        return name == "search" || name.endsWith("search_input") || name.endsWith("search_field") || name.endsWith("search_src_text")
+    }
+
+    override fun submitSearch(app: PackageName, query: String, done: (ActionResult) -> Unit) = attempt(done) {
+        val field = foregroundRoot()?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return@attempt ActionResult.FAILED
+        if (field.packageName?.toString() != app.name || !field.isEnabled || !field.isVisibleToUser ||
+            !field.isEditable || field.isPassword || !field.isFocused || field.text?.toString() != query ||
+            !(searchInput(field) || AppSearch.searchHint(field.hintText?.toString())) ||
+            !offers(field, IME_ENTER)) return@attempt ActionResult.REFUSED
+        result(field.performAction(IME_ENTER.id))
+    }
+
     override fun press(app: PackageName, key: DeviceKey, done: (ActionResult) -> Unit) = attempt(done) {
         val root = foregroundRoot()?.takeIf { it.packageName?.toString() == app.name } ?: return@attempt ActionResult.FAILED
         when (key) {
@@ -260,15 +278,42 @@ internal class SessionScreen(
 
     internal fun previewAllowed() = !privateContent.get() && !closed.get() && !lock.shows()
 
-    override fun stepThumbnail(app: PackageName): ByteArray? {
+    override fun stepThumbnail(app: PackageName): ByteArray? = thumbnail(app, null)
+
+    override fun tapThumbnail(app: PackageName, element: Element): ByteArray? = thumbnail(app, element)
+
+    private fun thumbnail(app: PackageName, target: Element?): ByteArray? {
         if (!previewAllowed()) return null
         val ready = CountDownLatch(1)
         val result = AtomicReference<ByteArray?>()
         val capture = frame<ByteArray?>(app, { it }, null, { jpeg ->
             result.set(jpeg)
             ready.countDown()
-        }) { image, area, access, finish ->
+        }, retryCapture = target == null) { image, area, access, finish ->
             val bytes = image.withFrameBitmap(area, access.active, maxEdge = THUMBNAIL_EDGE) { pixels ->
+                if (target != null) {
+                    val node = node(target) ?: return@withFrameBitmap null
+                    val button = control(node) ?: node
+                    val bounds = visibleBounds(button) ?: return@withFrameBitmap null
+                    if (!bounds.intersect(area)) return@withFrameBitmap null
+                    val sx = pixels.width.toFloat() / area.width()
+                    val sy = pixels.height.toFloat() / area.height()
+                    bounds.offset(-area.left, -area.top)
+                    val box = RectF(bounds.left * sx, bounds.top * sy, bounds.right * sx, bounds.bottom * sy)
+                    val canvas = Canvas(pixels)
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+                    paint.strokeWidth = 5f
+                    paint.color = 0x99000000.toInt()
+                    canvas.drawRoundRect(box, 5f, 5f, paint)
+                    paint.strokeWidth = 2.5f
+                    paint.color = 0xff43ebff.toInt()
+                    canvas.drawRoundRect(box, 5f, 5f, paint)
+                    if (!offers(button, CLICK) && area.contains(visibleBounds(button) ?: return@withFrameBitmap null)) {
+                        paint.style = Paint.Style.FILL
+                        canvas.drawCircle(point(bounds.left, bounds.width(), HALF) * sx,
+                            point(bounds.top, bounds.height(), HALF) * sy, 4f, paint)
+                    }
+                }
                 val stream = ByteArrayOutputStream()
                 if (pixels.compress(Bitmap.CompressFormat.JPEG, 72, stream) && stream.size() <= THUMBNAIL_BYTES)
                     stream.toByteArray() else null
@@ -455,6 +500,7 @@ internal class SessionScreen(
         val bounds = if (node.packageName?.toString() == "com.whatsapp")
             Rect().also(node::getBoundsInScreen) else null
         return Element(
+            searchInput = searchInput(node),
             verticalCenter = bounds?.centerY(),
             height = bounds?.height(),
             handle = handle,

@@ -12,13 +12,13 @@ class PlannerNotificationsTest {
         NotificationRecord(key, app, postedAtMillis = key.length.toLong(), title = title, text = "text")
 
     @Test
-    fun `only an SMS from the test contact reaches the planner`() {
+    fun `notifications from all senders and apps reach the planner`() {
         log.posted(note("sms-peter", "com.android.messaging", "Peter"))
         log.posted(note("sms-anna", "com.android.messaging", "Anna"))
         log.posted(note("chat-peter", "org.telegram.messenger", "Peter"))
         log.posted(note("sms-peter-like", "com.android.messaging", "Peter Pan"))
 
-        assertEquals(listOf("sms-peter"), planner.read().newestFirst.map { it.record.key })
+        assertEquals(listOf("sms-peter-like", "chat-peter", "sms-peter", "sms-anna"), planner.read().newestFirst.map { it.record.key })
     }
 
     @Test

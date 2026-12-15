@@ -11,12 +11,15 @@ internal class NotificationRecords(ownPackage: String) {
     fun from(notification: StatusBarNotification): NotificationRecord? {
         val content = notification.notification
         val extras = content.extras
+        val latest = extras.getParcelableArray(Notification.EXTRA_MESSAGES, android.os.Bundle::class.java)
+            ?.lastOrNull()?.getCharSequence("text")?.takeIf { it.isNotBlank() }
         val record = NotificationRecord(
             key = notification.key,
             app = notification.packageName,
             postedAtMillis = notification.postTime,
             title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
-            text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))
+            text = (latest ?: extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.takeIf { it.isNotBlank() }
+                ?: extras.getCharSequence(Notification.EXTRA_TEXT))
                 ?.toString().orEmpty(),
         )
         val groupSummary = content.flags and Notification.FLAG_GROUP_SUMMARY != 0

@@ -29,6 +29,7 @@ internal data class ScreenDecisionRequest(
     val observation: String,
     val actions: List<String>,
     val screenshotJpeg: String? = null,
+    val notification: String? = null,
 )
 
 /** Each alternative must have evidence on the assigned screen. Never offer arbitrary taps. */

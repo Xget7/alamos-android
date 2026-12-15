@@ -45,6 +45,7 @@ export async function repairStep(request, dependencies) {
       [Label.TASK, request.task ?? ''],
       [Label.GOAL, request.goal],
       [Label.PURPOSE, request.purpose ?? ''],
+      request.notifications ? [Label.NOTIFICATIONS, request.notifications] : null,
       [Label.STEP, request.step],
       [Label.CAUSE, request.cause],
       [Label.TRIED, request.tried],
@@ -81,6 +82,7 @@ export async function executeStep(request, dependencies) {
       text(sections(
         [Label.TASK, request.task],
         [Label.PURPOSE, request.purpose],
+        request.notifications ? [Label.NOTIFICATIONS, request.notifications] : null,
         [Label.OBSERVATION, request.observation],
         [Label.SCREEN, request.screen],
         [Label.ACTIONS, request.actions],

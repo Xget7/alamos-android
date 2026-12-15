@@ -33,6 +33,7 @@ internal class ServiceStepRepair(
             body[ServiceField.SUPERVISE] = true
             request.screenshotJpeg?.let { body[ServiceField.SCREENSHOT_JPEG] = it }
         }
+        request.notification?.let { body[ServiceField.NOTIFICATIONS] = it }
         val finished = AtomicBoolean()
         val call = post.post(ServiceEndpoint.REPAIR_STEP, body) { response ->
             if (finished.compareAndSet(false, true)) {

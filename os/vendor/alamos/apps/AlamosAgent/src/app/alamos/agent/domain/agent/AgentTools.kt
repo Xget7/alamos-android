@@ -129,6 +129,9 @@ internal class DeviceAgentTools(
             if (result.failed) ToolResults.read(false, result.text) else ToolResults.resolved(result.text, resolver.exactMatches(), resolver.candidates())
         }
         else -> read(call, progress) { arguments ->
+            if (call.name == ReadToolText.READ_NOTIFICATION_TEXT && lockScreen.shows()) {
+                return@read ToolResults.read(false, ToolText.LOCKED)
+            }
             val result = reads.plain(ReadCall(call.id, call.name, arguments))
             ToolResults.read(!result.failed, result.text)
         }
@@ -212,6 +215,8 @@ internal class DeviceAgentTools(
         if (first !is Step.Open && first !is Step.Call) return Checked.Rejected(ToolText.FIRST_STEP_OPEN)
         val visual = turn.visual?.let { wire -> VisualRole.entries.firstOrNull { it.wire == wire } }
             ?.let { if (allowCloudVision()) it else VisualRole.DEVICE }
+        val evidence = NotificationEvidence.bind(plan.graph.nodes.map { it.purpose }, turn.session)
+            ?: return Checked.Rejected("Read the referenced notification in this turn before starting the task.")
         val browse = when (arguments["browse"]) {
             null -> null
             "compare" -> Browse.COMPARE
@@ -223,7 +228,7 @@ internal class DeviceAgentTools(
                     it !is Step.Open && it !is Step.Reach && it !is Step.Scroll && it !is Step.Tap && it !is Step.Type })) {
             return Checked.Rejected("Use one app and navigation steps only for browsing.")
         }
-        return Checked.Ready(AgentTask(turn.request, plan.copy(browse = browse, visual = visual), presentation, call.id))
+        return Checked.Ready(AgentTask(turn.request, plan.copy(browse = browse, visual = visual, notificationEvidence = evidence), presentation, call.id))
     }
 
     private fun arguments(call: ToolCall): Map<String, Any?>? {

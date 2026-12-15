@@ -89,6 +89,8 @@ internal fun runStrings(context: Context) = RunStrings { text, args ->
         RunText.EXECUTOR_READ -> R.string.run_executor_read
         RunText.EXECUTOR_CONTINUE -> R.string.run_executor_continue
         RunText.EXECUTOR_REPAIRING -> R.string.run_executor_repairing
+        RunText.SUPERVISING -> R.string.run_supervising
+        RunText.TAP_TARGET -> R.string.run_tap_target
         RunText.EXECUTOR_REACHING -> R.string.run_executor_reaching
         RunText.EXECUTOR_CHOOSING -> R.string.run_executor_choosing
         RunText.STEP_DONE -> R.string.run_step_done
