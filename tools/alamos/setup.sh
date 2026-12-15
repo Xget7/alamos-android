@@ -111,16 +111,12 @@ need_ssh_config() {
 }
 
 check_kotlin() {
-  local kotlinc home
-  kotlin_home_valid && return
-  if kotlinc=$(command -v kotlinc); then
-    home=$(cd "$(dirname "$(realpath "$kotlinc")")/.." && pwd)
-    if [[ -f $home/lib/kotlin-stdlib.jar ]]; then
-      miss "KOTLIN_HOME" "export KOTLIN_HOME=$home"
-      return
-    fi
+  find_kotlin_home && return
+  if have curl && have unzip && fetch_kotlin && find_kotlin_home; then
+    done_item "the Kotlin compiler $kotlin_version is in ${kotlin_local#"$root"/}"
+  else
+    miss "the Kotlin compiler $kotlin_version" "make sure curl can reach github.com and unzip is installed, then run this script again, or export KOTLIN_HOME=<the directory of a Kotlin compiler>"
   fi
-  miss "KOTLIN_HOME" "install a Kotlin compiler, then export KOTLIN_HOME=<its directory>"
 }
 
 main_checkout() {

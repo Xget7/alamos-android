@@ -5,6 +5,8 @@ apk=${2:?Supply the APK name}
 app=${3:?Supply the app directory}
 shift 3
 root=$(cd "$(dirname "$0")/../.." && pwd)
+source "$root/tools/alamos/mac-test-env.sh"
+require_mac_test_env kotlin
 ui="$root/os/vendor/alamos/libs/ui"
 out="$root/.build/alamos-mac/$out_name"
 sdk="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
