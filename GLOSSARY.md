@@ -235,6 +235,7 @@ _Avoid_: bridge, wrapper, plugin
 **Goal**:
 The screen condition that shows that a step is done: a label is shown or gone, a switch is on or off, an element is selected, an app is in front, a field holds the typed text, or a range control shows its level.
 The executor checks the goal first and skips a step whose goal already holds.
+A gone goal holds only after its label showed during the same step.
 After the action, it checks the goal again on each screen event.
 _Avoid_: expected result, post-check poll
 

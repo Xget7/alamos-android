@@ -272,6 +272,7 @@ internal data class Plan(
                 when (step) {
                     is Step.Open, Step.ReadRows, Step.ReadImages, Step.Match, Step.EachMatch -> true
                     is Step.Tap, is Step.TapMatch -> step.stepClass == StepClass.READ || index > loop
+                    is Step.Reach -> index > loop && step.stepClass <= StepClass.REVERSIBLE
                     else -> false
                 }
             }

@@ -77,6 +77,10 @@ internal object ScreenMatch {
     }
 
 
+    fun shows(goal: WrittenGoal.Gone, screen: Screen, app: PackageName?, observedLabels: Boolean): Boolean =
+        (app == null || screen.app == app) &&
+            screen.listed.any { if (observedLabels) goal.label.wholeMatch(it) else goal.label.matches(it.label) }
+
     private fun holdsExact(goal: WrittenGoal, screen: Screen, app: PackageName?): Boolean = when (goal) {
         is WrittenGoal.Shown -> goal.evidence?.let { app != null && screen.app == app && proven(goal.label, it, screen) }
             ?: screen.listed.any { goal.label.matches(it.label) }

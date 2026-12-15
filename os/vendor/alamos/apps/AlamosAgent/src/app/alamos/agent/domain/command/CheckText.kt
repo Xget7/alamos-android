@@ -23,7 +23,7 @@ internal object CheckText {
     const val NEEDS_CLASS = ": needs read, reversible or irreversible."
     val REACH_CLASS = Verb.REACH.classes.joinToString(" or ", ": needs ", ". Write a step that cannot be undone as its own step after the reach step.") { it.wire }
     const val SHOW_LAST = ": show is the last step of the plan. It gives the app to the user, so no step can follow it."
-    const val REACH_ALONE = ": a plan with reach has no each_match step and no wait_code step."
+    const val REACH_ALONE = ": a plan with wait_code has no reach step, and in a plan with each_match a reach step comes after each_match."
     const val SHOWS_TARGET = ": shows the target of the tap, so it holds before the tap and the step is skipped. Name a label that only the next screen shows."
     const val ORDER_OR_PAY_REFUSED = ": this plan cannot have a step that orders or pays."
 
@@ -31,7 +31,7 @@ internal object CheckText {
     const val NEEDS_ROWS = " requires a read_rows step in another app."
     const val NEEDS_IMAGES = " requires a read_images step, and the app of read_rows in front."
     const val NEEDS_LOOP = " requires an earlier each_match step."
-    const val NOT_IN_LOOP = ": after each_match, use tap, tap_row, tap_image and scroll only."
+    fun notInLoop(verbs: List<Verb>) = verbs.dropLast(1).joinToString(", ", ": after each_match, use ", " and ${verbs.last().wire} only.") { it.wire }
     const val EMPTY_LOOP = ": each_match needs at least one step after it."
 
     const val NEEDS_NAME = ": needs a name of lower case letters, digits and _ that starts with a letter, at most ${Limits.MAX_NAME} characters."
@@ -66,6 +66,8 @@ internal object CheckText {
 
     val REPAIR_VERBS = RepairSchema.verbs.joinToString(", ", ". A repair writes one of: ", ".") { it.wire }
     const val PASSWORD_FIELD = ": a repair never types into a password field."
+    const val RECEIPT_PICTURE = ": a repair never selects a receipt picture. Only the tap_image step of the plan attaches a receipt. Choose another control, or escalate."
+    const val MATCHED_ROW = ": a repair never opens a row of read_rows. Only the tap_row step of the plan opens the row of the pair. Choose another control, or escalate."
     const val ABOVE_CEILING = ": a repair step has at most the class "
     const val DONE_TOO_EARLY = ": done needs a tried repair step with the result done."
     const val REACH_DONE = ": done does not end a reach step. The phone ends a reach step when its goal shows. Write the next step, or escalate."

@@ -11,9 +11,12 @@ internal class PlanCheck(private val installedApps: () -> Set<String>, private v
         return if (plan != null && reader.errors.isEmpty()) PlanCheckResult.Valid(plan) else PlanCheckResult.Invalid(reader.errors)
     }
 
-    fun repair(raw: Any?, seen: ScreenBlock, app: PackageName, ceiling: StepClass, repairDone: Boolean, reach: Boolean = false): RepairCheckResult {
+    fun repair(
+        raw: Any?, seen: ScreenBlock, app: PackageName, ceiling: StepClass, repairDone: Boolean, reach: Boolean = false,
+        pictures: List<Label> = emptyList(), rows: List<Label> = emptyList(),
+    ): RepairCheckResult {
         val reader = Reader(installedApps(), emptyMap(), seen, ordersOrPays())
-        val result = reader.repair(raw, app, ceiling, repairDone, reach)
+        val result = reader.repair(raw, app, ceiling, repairDone, reach, pictures, rows)
         return if (result != null && reader.errors.isEmpty()) result else RepairCheckResult.Invalid(reader.errors)
     }
 
@@ -62,13 +65,15 @@ internal class PlanCheck(private val installedApps: () -> Set<String>, private v
             }
             if (task == null) return null
             checked.indices.filter { checked[it] == Step.Show && it != checked.lastIndex }.forEach { errors += "${Key.STEPS}[$it]" + CheckText.SHOW_LAST }
-            if (checked.any { it == Step.EachMatch || it == Step.WaitCode }) {
-                checked.indices.filter { checked[it] is Step.Reach }.forEach { errors += "${Key.STEPS}[$it]" + CheckText.REACH_ALONE }
-            }
+            val loop = checked.indexOf(Step.EachMatch)
+            checked.indices.filter { checked[it] is Step.Reach && (Step.WaitCode in checked || it < loop) }
+                .forEach { errors += "${Key.STEPS}[$it]" + CheckText.REACH_ALONE }
             return Plan(version, checked, PlanGraph(checked.indices.map(nodes::getValue)), task)
         }
 
-        fun repair(raw: Any?, app: PackageName, ceiling: StepClass, repairDone: Boolean, reach: Boolean): RepairCheckResult? {
+        fun repair(
+            raw: Any?, app: PackageName, ceiling: StepClass, repairDone: Boolean, reach: Boolean, pictures: List<Label>, rows: List<Label>,
+        ): RepairCheckResult? {
             version = Language.LAST_VERSION
             opened[app] = ScreenName.MAIN
             front[ScreenName.MAIN] = app
@@ -89,6 +94,8 @@ internal class PlanCheck(private val installedApps: () -> Set<String>, private v
             }
             val read = screenStep(verb, step, path, 0) ?: return null
             if (TypeRule.types(read) && typesSecret((read as Step.Targeted).at)) return fail("$path." + Key.AT + CheckText.PASSWORD_FIELD)
+            selectedKey(read, pictures)?.let { return fail("$path." + it + CheckText.RECEIPT_PICTURE) }
+            selectedKey(read, rows)?.let { return fail("$path." + it + CheckText.MATCHED_ROW) }
             if (read.stepClass > ceiling) return fail("$path." + Key.CLASS + CheckText.ABOVE_CEILING + ceiling.wire + ".")
             unseenToggle(read.goal)?.let { return fail("$path." + Key.GOAL + "." + it.wire + CheckText.UNSEEN_TOGGLE) }
             return RepairCheckResult.Valid(read)
@@ -101,6 +108,22 @@ internal class PlanCheck(private val installedApps: () -> Set<String>, private v
                 else -> return null
             }
             return kind.takeIf { seen?.numbered.orEmpty().singleOrNull { it.role == Role.CHK && label.matches(it.label) } == null }
+        }
+
+        private fun selectedKey(step: Step, labels: List<Label>): String? {
+            val at = (step as? Step.Targeted)?.at ?: return null
+            if (selects(at, labels)) return Key.AT
+            val to = ((step as? Step.Gesture)?.motion as? Motion.Drag)?.to ?: return null
+            return Key.TO.takeIf { selects(to, labels) }
+        }
+
+        private fun selects(at: At, labels: List<Label>): Boolean {
+            val targets = when (at) {
+                is At.Number -> listOf(at.element)
+                is At.Named -> seen?.numbered.orEmpty().filter { at.name.matches(it.label) }
+            }
+            val names = targets.mapNotNull { it.label } + listOfNotNull(at.label)
+            return labels.any { label -> names.any(label::matches) || (at is At.Named && at.name.matches(label.text)) }
         }
 
         private fun typesSecret(at: At): Boolean = when (at) {
@@ -123,7 +146,7 @@ internal class PlanCheck(private val installedApps: () -> Set<String>, private v
         }
 
         private fun listStep(verb: Verb, step: Map<*, *>, path: String, index: Int): Step? {
-            if (inLoop && verb !in LOOP_VERBS) return fail(path + CheckText.NOT_IN_LOOP)
+            if (inLoop && verb !in LOOP_VERBS) return fail(path + CheckText.notInLoop(LOOP_VERBS.filter { it in Verb.forVersion(version) }))
             return when (verb) {
                 Verb.READ_VALUE, Verb.TYPE_VALUE -> value(verb, step, path, index)
                 Verb.WAIT_CODE -> {
@@ -155,7 +178,7 @@ internal class PlanCheck(private val installedApps: () -> Set<String>, private v
             val node = node(step, verb, path, index) ?: return null
             nodes[index] = node
             screen = node.screen
-            if (inLoop && verb !in LOOP_VERBS) return fail(path + CheckText.NOT_IN_LOOP)
+            if (inLoop && verb !in LOOP_VERBS) return fail(path + CheckText.notInLoop(LOOP_VERBS.filter { it in Verb.forVersion(version) }))
             if (inLoop && (node.screen != loopScreen || node.after.isNotEmpty())) return fail(path + CheckText.LOOP_SCREEN)
             if (verb.onScreen && verb != Verb.OPEN && currentApp == null) return fail(path + CheckText.NEEDS_SCREEN_OPEN)
             return when (verb) {
@@ -472,7 +495,7 @@ internal class PlanCheck(private val installedApps: () -> Set<String>, private v
         val EVIDENCE_KEYS = setOf(GoalKind.SHOWN.wire, Key.AS, Key.IN)
         val ARGUMENT_KEYS = setOf(Key.NAME, Key.TEXT)
         val ARGUMENT = Regex(Language.ARGUMENT_PATTERN)
-        val LOOP_VERBS = setOf(Verb.TAP, Verb.TAP_ROW, Verb.TAP_IMAGE, Verb.SCROLL)
+        val LOOP_VERBS = listOf(Verb.TAP, Verb.TAP_ROW, Verb.TAP_IMAGE, Verb.SCROLL, Verb.REACH)
         val PACKAGE = Regex(Language.PACKAGE_PATTERN)
         val NAME = Regex(Language.NAME_PATTERN)
         const val MAX_ECHOED_CHARACTERS = 64

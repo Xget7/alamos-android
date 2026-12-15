@@ -154,6 +154,7 @@ internal class PlanRunner(
         private var advanceAgain = false
         private var finished = false
         private var alreadyDispatched = emptySet<Int>()
+        private var resumed = false
         private var earlierAttachments = emptyList<AttachmentRecord>()
         private var earlierTurns = emptyMap<Int, ReceiptAttachment>()
         private val startedTurns = HashSet<Int>()
@@ -173,6 +174,7 @@ internal class PlanRunner(
         }
         private val discardedFrames = mutableMapOf<Int, Int>()
         private val repairsAsked = HashMap<Int, Int>()
+        private val goneLabelsSeen = HashMap<Int, MutableSet<String>>()
         private var runRepairsAsked = 0
 
         fun post(block: () -> Unit) = serial.execute {
@@ -196,6 +198,7 @@ internal class PlanRunner(
                 earlierAttachments = attachments.recorded(runId)
                 earlierTurns = attachments.turns(runId)
             }
+            resumed = alreadyDispatched.isNotEmpty() || earlierTurns.isNotEmpty() || earlierAttachments.isNotEmpty()
             if (plan.canResume) transfers.save(runId, plan)
             plan.screens.forEach { name ->
                 val screen = screens.screen(name)
@@ -277,6 +280,7 @@ internal class PlanRunner(
                     turn++
                     done.fill(false, loopStart, plan.steps.size)
                     pendingSince.fill(nanoTime(), loopStart, plan.steps.size)
+                    (loopStart until plan.steps.size).forEach(::newTurnBudgets)
                 }
             }
             advance()
@@ -289,7 +293,18 @@ internal class PlanRunner(
             next.start()
         }
 
-        private fun repairable(index: Int): Boolean = loopStart == 0 && !plan.canResume && showFrames &&
+        private fun newTurnBudgets(index: Int) {
+            tried.remove(index)
+            repairsAsked.remove(index)
+            supervisedSteps.remove(index)
+            discardedFrames.remove(index)
+        }
+
+        private fun pictures(): List<Label> = results.values.filterIsInstance<Output.Images>().flatMap { it.images }.map { it.label }
+
+        private fun rows(): List<Label> = results.values.filterIsInstance<Output.Rows>().flatMap { it.rows }.map { it.label }
+
+        private fun repairable(index: Int): Boolean = index >= loopStart && !resumed && !plan.canRecoverTransfer && showFrames &&
             laneApps[index] != null && nodes[index].screen != null && when (plan.steps[index]) {
                 is Step.Tap, is Step.Type, is Step.Gesture, is Step.SetLevel, is Step.Press, is Step.Scroll,
                 is Step.ReadValue, is Step.TypeValue, is Step.Reach -> true
@@ -466,7 +481,10 @@ internal class PlanRunner(
                     finish(start(TraceText.DEPENDENCY_WAIT, TraceText.releasedBy(releasedBy), pendingSince[index]), TraceText.READY)
                     stepAttempt = start(TraceText.STEP, lane?.screen?.display?.let(TraceText::display).orEmpty())
                 }
-                if (attempt == Attempt.PLANNED) listener.onEvent(RunEvent.StepStarted(index, plan.steps.size, step))
+                if (attempt == Attempt.PLANNED) {
+                    goneLabelsSeen.remove(index)
+                    listener.onEvent(RunEvent.StepStarted(index, plan.steps.size, step))
+                }
                 if (reconciledSteps.remove(index)) return succeed(StepResult.Reconciled)
                 if (step == Step.EachMatch) {
                     pairs = input<Output.Pairs>(ResultKind.PAIRS)?.pairs.orEmpty()
@@ -612,7 +630,7 @@ internal class PlanRunner(
                 if (result.app == null && laneApps[index] != null && step.goal !is WrittenGoal.App) return
                 if (appLost(result)) return fail(FailureReason.APP_LOST)
                 if (phase == Phase.CHECKING && step is Step.Tap && step.stepClass == StepClass.IRREVERSIBLE) {
-                    if (approvedScreen != null && (result != approvedScreen || reached(result))) return giveUp(FailureReason.EFFECT_UNKNOWN)
+                    if (approvedScreen != null && (result != approvedScreen || goalHolds(result))) return giveUp(FailureReason.EFFECT_UNKNOWN)
                     if (initialContext == null) initialContext = context(result, step)
                 }
                 val call = voiceCall
@@ -867,7 +885,17 @@ internal class PlanRunner(
                 return current.app != null && current.app != lane
             }
 
-            private fun reached(current: Screen, target: Step = step): Boolean = when (val step = target) {
+            private fun reached(current: Screen, target: Step = step): Boolean = goneLabelShown(current, target) && goalHolds(current, target)
+
+            private fun goneLabelShown(current: Screen, target: Step): Boolean {
+                val gone = target.goal as? WrittenGoal.Gone ?: return true
+                val open = target is Step.Open
+                val seen = goneLabelsSeen.getOrPut(index, ::HashSet)
+                if (ScreenMatch.shows(gone, current, laneApps[index].takeUnless { open }, screenDecision != null && !open)) seen += gone.label.text
+                return gone.label.text in seen || doneEarlier()
+            }
+
+            private fun goalHolds(current: Screen, target: Step = step): Boolean = when (val step = target) {
                 is Step.Open -> ScreenMatch.holds(step.goal, current)
                 is Step.Tap -> ScreenMatch.holds(step.goal, current, laneApps[index], screenDecision != null)
                 is Step.Gesture -> ScreenMatch.holds(step.goal, current, laneApps[index], screenDecision != null)
@@ -1540,7 +1568,7 @@ internal class PlanRunner(
                 val target = current.listed.singleOrNull {
                     it.fullLabel == label && Flag.TAP in it.flags && Flag.DISABLED !in it.flags
                 } ?: return null
-                if (target.label != label || reached(current)) return null
+                if (target.label != label || goalHolds(current)) return null
                 val call = voiceCall
                 if (call != null && index == call.confirm) {
                     return target.takeIf { voiceDispatched && current == verifiedDialog && call.confirmation(current) && call.confirmControl(current) == it }
@@ -1679,7 +1707,7 @@ internal class PlanRunner(
                         return
                     }
                     val limit = if (approval != null) StepClass.IRREVERSIBLE else ceiling(index)
-                    val checked = PlanCheck({ setOf(app.name) }).repair(raw, checkNotNull(block), app, limit, repairDone(), reaches(index))
+                    val checked = PlanCheck({ setOf(app.name) }).repair(raw, checkNotNull(block), app, limit, repairDone(), reaches(index), pictures(), rows())
                     when (checked) {
                         RepairCheckResult.Done -> {
                             listener.onEvent(RunEvent.StepDone(index))
@@ -1691,7 +1719,7 @@ internal class PlanRunner(
                         }
                         is RepairCheckResult.Invalid -> reject(raw, checked.errors)
                         is RepairCheckResult.Valid -> {
-                            if (reaches(index) && checked.step is Step.Tap && reached(checkNotNull(observed), checked.step)) {
+                            if (reaches(index) && checked.step is Step.Tap && goalHolds(checkNotNull(observed), checked.step)) {
                                 return reject(raw, listOf("The goal already holds. Choose a different control and a goal that changes, such as a disappearing screen title."))
                             }
                             val fresh = approval
