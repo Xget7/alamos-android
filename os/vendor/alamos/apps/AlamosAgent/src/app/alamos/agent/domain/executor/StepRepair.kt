@@ -10,6 +10,7 @@ internal fun interface StepRepair {
 
     companion object {
         const val ACTIVITY = "repair"
+        const val SUPERVISION = "supervision"
         const val REACH_ACTIVITY = "reach"
         const val PER_STEP = 5
         const val REACH_PER_STEP = 10
@@ -29,6 +30,7 @@ internal data class StepRepairRequest(
     val tried: List<RepairTry>,
     val supervise: Boolean = false,
     val screenshotJpeg: String? = null,
+    val notification: String? = null,
 )
 
 internal sealed interface RepairTry {

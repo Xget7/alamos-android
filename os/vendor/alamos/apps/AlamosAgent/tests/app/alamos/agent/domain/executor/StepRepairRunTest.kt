@@ -47,6 +47,8 @@ class StepRepairRunTest {
         var onAction: (String) -> Unit = {}
         var result = ActionResult.DONE
         var holdReads = false
+        override fun tapThumbnail(app: PackageName, element: Element) = byteArrayOf(element.handle.toByte())
+        override fun stepThumbnail(app: PackageName) = byteArrayOf(0)
         var frameCount = 0
         var allowFrame = true
         var beforeFrame: () -> Unit = {}
@@ -79,6 +81,8 @@ class StepRepairRunTest {
 
         override fun touch(element: Element, touch: Touch, mayOrderOrPay: Boolean, done: (ActionResult) -> Unit) = act("$touch ${element.handle}", done)
 
+        override fun submitSearch(app: PackageName, query: String, done: (ActionResult) -> Unit) = act("search", done)
+
         override fun press(app: PackageName, key: DeviceKey, done: (ActionResult) -> Unit) = act("press $key", done)
 
         private fun act(action: String, done: (ActionResult) -> Unit) {
@@ -109,6 +113,8 @@ class StepRepairRunTest {
     }
 
     private class Recorder : RunListener {
+        val frames = mutableListOf<StepFrame>()
+        override fun onStepFrame(frame: StepFrame) { frames += frame }
         val events = mutableListOf<RunEvent>()
 
         override fun onEvent(event: RunEvent) {
@@ -846,5 +852,107 @@ class StepRepairRunTest {
 
     private companion object {
         const val GOAL = "Set an alarm for 7:15 AM"
+    }
+
+    @Test
+    fun `ride replay rejects stale evidence and allows a new review after the rating dialog closes`() {
+        val uber = PackageName("com.ubercab")
+        val home = Screen(uber, listOf(item(4, "Where to? Schedule a Ride Later"),
+            item(5, "Where to? Schedule a Ride Later"), item(16, "Where to?").copy(role = Role.TXT, flags = emptySet()),
+            item(20, "Services")))
+        val screen = FakeScreen(home.copy(elements = home.elements + item(30, "Rate your trip") + item(31, "Skip")))
+        screen.onAction = {
+            when (it) {
+                "tap 31" -> screen.change(home)
+                "tap 16" -> screen.change(Screen(uber, listOf(item(32, "Destination field"))))
+            }
+        }
+        repair.supervision = true
+        repair.answers += """{"do":"tap","at":1,"goal":{"shown":"Where to?"},"class":"read"}"""
+        repair.answers += """{"do":"tap","at":6,"goal":{"gone":"Rate your trip"},"class":"read"}"""
+        repair.answers.addLast(null)
+        repair.answers += """{"do":"tap","at":3,"goal":{"gone":"Services"},"class":"read"}"""
+        run(screen, Plan(Language.REACH_VERSION, listOf(Step.Open(uber), reach(shown("Destination field")))))
+        assertEquals(listOf(false, true, false, true), repair.requests.map { it.supervise })
+        assertEquals(2, screen.frameCount)
+        assertEquals(2, events.events.count { it == RunEvent.ScreenAction(1, StepRepair.SUPERVISION) })
+        assertEquals(listOf("tap 31", "tap 16"), screen.actions)
+        assertEquals(0, events.frames.first().index)
+        assertEquals(listOf(31, 16), events.frames.mapNotNull { it.target?.first()?.toInt() })
+        assertEquals(RunOutcome.Done, events.outcome)
+    }
+
+    @Test
+    fun `a new dialog replaces a numbered target while the model is deciding`() {
+        val screen = FakeScreen(screenOf(item(1, "Search")))
+        repair.hold = true
+        run(screen, reachPlan(reach(shown("Results"))))
+        screen.screen = screenOf(item(2, "Pay"), item(3, "Later"))
+        screen.onAction = { screen.change(screenOf(item(4, "Results"))) }
+        repair.hold = false
+        repair.answers += """{"do":"tap","at":2,"goal":{"gone":"Later"},"class":"read"}"""
+        requireNotNull(repair.answer)(JsonText.read("""{"do":"tap","at":1,"goal":{"shown":"Results"},"class":"read"}"""))
+        serial.drain()
+        assertEquals(listOf("tap 3"), screen.actions)
+        assertTrue("Later" in repair.requests.last().screen)
+        assertEquals(RunOutcome.Done, events.outcome)
+    }
+
+    @Test
+    fun `the supervisor discards a screenshot of a dialog that closed during capture`() {
+        val screen = FakeScreen(screenOf(item(1, "Rate your trip")))
+        screen.beforeFrame = { screen.screen = screenOf(item(2, "Search")) }
+        screen.onAction = { screen.change(screenOf(item(3, "Results"))) }
+        repair.supervision = true
+        repair.answers.addLast(null)
+        repair.answers += """{"do":"tap","at":1,"goal":{"shown":"Results"},"class":"read"}"""
+        run(screen, reachPlan(reach(shown("Results"))))
+        assertEquals(2, screen.frameCount)
+        assertEquals(listOf(false, true), repair.requests.map { it.supervise })
+        assertTrue("Search" in repair.requests.last().screen)
+        assertEquals(listOf("tap 2"), screen.actions)
+        assertEquals(RunOutcome.Done, events.outcome)
+    }
+
+    private fun searchPlan(): Plan {
+        val plan = reachPlan(reach(shown("dress shoes")))
+        return plan.copy(graph = plan.graph.copy(nodes = plan.graph.nodes.mapIndexed { index, node ->
+            if (index == 1) node.copy(id = "app_search") else node
+        }))
+    }
+
+    @Test
+    fun `search follows the observed field then submits once and verifies the list without inference`() {
+        val screen = FakeScreen(screenOf(item(1, "Search")))
+        val field = Element(2, Role.EDIT, setOf(Flag.FOCUSED), hint = "Search")
+        screen.onAction = { action -> when (action) {
+            "tap 1" -> screen.change(screenOf(field))
+            "type 2 dress shoes" -> screen.change(screenOf(field.copy(text = "dress shoes"), item(3, "dress shoes")))
+            "search" -> screen.change(screenOf(item(4, "dress shoes"), item(5, "Filters"), item(6, "List").copy(flags = setOf(Flag.SCROLL))))
+        } }
+        run(screen, searchPlan())
+        assertEquals(listOf("tap 1", "type 2 dress shoes", "search"), screen.actions)
+        assertEquals(RunOutcome.Done, events.outcome)
+        assertTrue(repair.requests.isEmpty())
+    }
+
+    @Test
+    fun `suggestions and unrelated filters never prove submission or cause a second submit`() {
+        val field = Element(2, Role.EDIT, setOf(Flag.FOCUSED), text = "dress shoes", hint = "Search")
+        val screen = FakeScreen(screenOf(field, item(3, "dress shoes"), item(4, "Filters"), item(5, "List").copy(flags = setOf(Flag.SCROLL))))
+        run(screen, searchPlan())
+        expire()
+        assertEquals(listOf("search"), screen.actions)
+        assertIs<RunOutcome.Failed>(events.outcome)
+        assertTrue(repair.requests.isEmpty())
+    }
+
+    @Test
+    fun `a focused message field with the query is never a search field`() {
+        val field = Element(2, Role.EDIT, setOf(Flag.FOCUSED), text = "dress shoes", hint = "Message")
+        val screen = FakeScreen(screenOf(field))
+        run(screen, searchPlan(), repairer = null)
+        assertTrue(screen.actions.isEmpty())
+        assertIs<RunOutcome.Failed>(events.outcome)
     }
 }

@@ -117,12 +117,14 @@
     <string name="run_step_stopped">Stopped</string>
     <string name="run_step_skipped">Skipped</string>
     <string name="run_step_reconciled">Done earlier</string>
-    <string name="run_executor_back">Executor · going back in %1$s</string>
-    <string name="run_executor_forward">Executor · scrolling forward in %1$s</string>
-    <string name="run_executor_backward">Executor · scrolling back in %1$s</string>
-    <string name="run_executor_read">Executor · selecting the visible information in %1$s</string>
-    <string name="run_executor_continue">Executor · continuing from the visible control in %1$s</string>
-    <string name="run_executor_repairing">Executor · repairing the step in %1$s</string>
-    <string name="run_executor_reaching">Executor · finding the steps in %1$s</string>
-    <string name="run_executor_choosing">Executor · checking the screen in %1$s</string>
+    <string name="run_executor_back">Executor is going back in %1$s</string>
+    <string name="run_executor_forward">Executor is scrolling forward in %1$s</string>
+    <string name="run_executor_backward">Executor is scrolling back in %1$s</string>
+    <string name="run_executor_read">Executor is selecting the visible information in %1$s</string>
+    <string name="run_executor_continue">Executor is continuing from the visible control in %1$s</string>
+    <string name="run_executor_repairing">Executor is repairing the step in %1$s</string>
+    <string name="run_executor_reaching">Executor is finding the steps in %1$s</string>
+    <string name="run_executor_choosing">Executor is checking the screen in %1$s</string>
+    <string name="run_supervising">Claude is reviewing the step in %1$s</string>
+    <string name="run_tap_target">Selected control before tap</string>
 </resources>

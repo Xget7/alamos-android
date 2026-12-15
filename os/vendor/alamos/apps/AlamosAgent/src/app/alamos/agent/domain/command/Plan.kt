@@ -238,6 +238,7 @@ internal data class Plan(
     val task: String? = null,
     val visual: VisualRole? = null,
     val browse: Browse? = null,
+    val notificationEvidence: Map<Int, String> = emptyMap(),
 ) {
     init {
         require(graph.nodes.size == steps.size)

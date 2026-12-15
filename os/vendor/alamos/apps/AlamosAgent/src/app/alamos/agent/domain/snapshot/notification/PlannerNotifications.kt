@@ -3,7 +3,7 @@ package app.alamos.agent.domain.snapshot.notification
 class PlannerNotifications(private val history: NotificationHistory) : NotificationHistory {
     override fun read(): NotificationView {
         val view = history.read()
-        return view.copy(newestFirst = view.newestFirst.filter { TestSender.matches(it.record) && !TestSender.isCodeMessage(it.record) })
+        return view.copy(newestFirst = view.newestFirst.filterNot { TestSender.isCodeMessage(it.record) })
     }
 }
 

@@ -9,6 +9,7 @@ internal data class StepFrame(
     val index: Int,
     val result: StepResult,
     val jpeg: ByteArray?,
+    val target: ByteArray? = null,
 )
 
 internal data class RunProgress(
@@ -43,8 +44,12 @@ internal data class RunProgress(
         val frames = stepFrames + frame
         var bytes = 0
         val bounded = frames.asReversed().map { step ->
-            bytes += step.jpeg?.size ?: 0
-            if (bytes > MAX_FRAME_BYTES && step.jpeg != null) step.copy(jpeg = null) else step
+            fun keep(image: ByteArray?): ByteArray? {
+                if (image == null || bytes + image.size > MAX_FRAME_BYTES) return null
+                bytes += image.size
+                return image
+            }
+            step.copy(jpeg = keep(step.jpeg), target = keep(step.target))
         }.asReversed()
         return copy(stepFrames = bounded)
     }

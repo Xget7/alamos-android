@@ -71,6 +71,8 @@ internal interface HiddenScreen {
 
     fun repairFrame(app: PackageName, done: (String?) -> Unit): Deadline = decisionFrame(app, done)
 
+    fun tapThumbnail(app: PackageName, element: Element): ByteArray? = null
+
     fun stepThumbnail(app: PackageName): ByteArray? = null
 
     fun open(app: PackageName, done: (ActionResult) -> Unit)
@@ -84,6 +86,8 @@ internal interface HiddenScreen {
     fun type(element: Element, text: String, done: (ActionResult) -> Unit)
 
     fun touch(element: Element, touch: Touch, mayOrderOrPay: Boolean, done: (ActionResult) -> Unit) = done(ActionResult.FAILED)
+
+    fun submitSearch(app: PackageName, query: String, done: (ActionResult) -> Unit) = done(ActionResult.REFUSED)
 
     fun press(app: PackageName, key: DeviceKey, done: (ActionResult) -> Unit) = done(ActionResult.FAILED)
 

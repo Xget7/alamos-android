@@ -106,7 +106,7 @@ class RunTaskStateTest {
     fun `a step repair shows as an Executor activity row in the app of the step`() {
         val state = state(RunProgress(reached = 1, outcome = null, screenActions = mapOf(1 to StepRepair.ACTIVITY)))
 
-        assertEquals("Executor · repairing the step in Settings", state.step)
+        assertEquals("Executor is repairing the step in Settings", state.step)
     }
 
     @Test
@@ -115,7 +115,7 @@ class RunTaskStateTest {
 
         assertEquals("Find the steps to this result: Wi-Fi is on.", state(RunProgress.START, reach).steps[1].text)
         assertEquals(
-            "Executor · finding the steps in Settings",
+            "Executor is finding the steps in Settings",
             state(RunProgress(reached = 1, outcome = null, screenActions = mapOf(1 to StepRepair.REACH_ACTIVITY)), reach).step,
         )
         assertEquals(
@@ -343,5 +343,19 @@ class RunTaskStateTest {
         val numbered = Plan(Language.FIRST_VERSION, listOf(Step.Tap(At.Number(1, wifi), WrittenGoal.Shown(Label("Saved")), StepClass.READ)))
 
         assertEquals("Select Wi-Fi", state(RunProgress.START, numbered).step)
+    }
+
+    @Test
+    fun `history starts at zero and separates the selected control from the result`() {
+        val frames = listOf(
+            StepFrame("run", 1, 0, StepResult.Done, byteArrayOf(1)),
+            StepFrame("run", 2, 1, StepResult.Done, byteArrayOf(3), target = byteArrayOf(2)),
+            StepFrame("run", 2, 1, StepResult.Failed(FailureReason.TIMEOUT), byteArrayOf(4)),
+        )
+        val task = state(RunProgress(1, null, stepFrames = frames, screenActions = mapOf(1 to StepRepair.SUPERVISION)))
+        assertEquals("Claude is reviewing the step in Settings", task.step)
+        assertEquals(listOf(0, 1, 2, 3), task.snapshots.map { it.number })
+        assertEquals(listOf(1, 2, 3, 4), task.snapshots.map { it.image!!.first().toInt() })
+        assertEquals("Selected control before tap", task.snapshots[1].status)
     }
 }

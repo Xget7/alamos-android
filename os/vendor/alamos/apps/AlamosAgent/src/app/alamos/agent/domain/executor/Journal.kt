@@ -52,6 +52,8 @@ internal data class JournalRow(val step: Int, val kind: JournalRowKind, val resu
 internal fun interface Journal {
     fun write(record: JournalRecord)
 
+    fun observe(step: JournalStep, event: String, requestId: String? = null, nodes: Int? = null) {}
+
     fun dispatched(runId: String): Set<Int> = emptySet()
 
     fun rows(runId: String): List<JournalRow> = emptyList()

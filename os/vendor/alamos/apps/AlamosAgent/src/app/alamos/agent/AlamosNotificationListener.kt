@@ -4,6 +4,7 @@ import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import app.alamos.agent.domain.planner.read.ReadCall
+import app.alamos.agent.domain.planner.read.ReadToolText
 import app.alamos.agent.platform.device.notification.NotificationRecords
 import java.io.FileDescriptor
 import java.io.PrintWriter
@@ -32,7 +33,9 @@ class AlamosNotificationListener : NotificationListenerService() {
         if (args.isEmpty() || Build.TYPE == "user") return
         if (args[0] == DUMP_READS) {
             val tools = PlannerInputs.readTools(this)
-            for (tool in tools.all) writer.println(tools.run(ReadCall(tool.name, tool.name, emptyMap())).text)
+            val name = ReadToolText.READ_NOTIFICATION_TEXT
+            val result = tools.plain(ReadCall(name, name, mapOf("app" to "com.android.shell", "title_contains" to "AlamosProbe")))
+            writer.println("probe=" + (!result.failed && "TestAddress42" in result.text))
             return
         }
         val input = PlannerInputs.context(this).forRequest(args.joinToString(" "))

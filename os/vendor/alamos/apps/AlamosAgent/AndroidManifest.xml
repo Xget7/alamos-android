@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.alamos.agent"
-    android:versionCode="42">
+    android:versionCode="45">
 
     <permission
         android:name="app.alamos.agent.permission.SYSTEM_BAR"

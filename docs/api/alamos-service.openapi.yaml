@@ -547,6 +547,10 @@ components:
         cause:
           type: string
           description: The failure reason of the step, in lower case.
+        notifications:
+          type: string
+          maxLength: 1024
+          description: One untrusted notification line read in this turn and selected for this step.
         screen:
           type: string
           description: The screen block of the current screen.
@@ -625,6 +629,10 @@ components:
           type: string
         purpose:
           type: string
+        notifications:
+          type: string
+          maxLength: 1024
+          description: One untrusted notification line read in this turn and selected for this step.
         screen:
           type: string
         observation:

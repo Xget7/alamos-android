@@ -28,6 +28,7 @@ import app.alamos.agent.domain.function.FunctionCall
 import app.alamos.agent.domain.function.FunctionCaller
 import app.alamos.agent.domain.function.FunctionName
 import app.alamos.agent.domain.function.FunctionOutcome
+import app.alamos.agent.domain.command.DeviceKey
 import java.util.UUID
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
@@ -164,6 +165,13 @@ internal class PlanRunner(
         private val confirmedPickerTargets = HashMap<Int, PickerChoice>()
         private val tried = HashMap<Int, MutableList<RepairTry>>()
         private val supervisedSteps = mutableSetOf<Int>()
+        private val searches = plan.steps.mapIndexed { i, step ->
+            val goal = (step as? Step.Reach)?.goal as? WrittenGoal.Shown
+            if (nodes[i].id == "app_search" && goal != null && step.stepClass == StepClass.REVERSIBLE &&
+                i == 1 && plan.steps.first() is Step.Open && (plan.steps.size == 2 ||
+                    plan.steps.size == 3 && plan.steps.last() == Step.Show)) AppSearch(goal.label.text) else null
+        }
+        private val discardedFrames = mutableMapOf<Int, Int>()
         private val repairsAsked = HashMap<Int, Int>()
         private var runRepairsAsked = 0
 
@@ -424,6 +432,7 @@ internal class PlanRunner(
             private var calling: AutoCloseable? = null
             private var recoveryReads = 0
             private var afterActionReads = 0
+            private var targetImage: ByteArray? = null
             private var goalHeldBefore = false
             private var recoveryDeadline: ScheduledDeadline? = null
             private val navigatedScreens = linkedSetOf<String>()
@@ -611,6 +620,9 @@ internal class PlanRunner(
                     handleVoiceCall(call, result)) return
                 // A package can appear before the window has any controls. Wait for the next screen event.
                 if (step is Step.Reach && result.listed.isEmpty()) return
+                if (step is Step.Reach && searches[index] != null) {
+                    return search(result, checkNotNull(searches[index]), step)
+                }
                 when (step) {
                     is Step.ReadValue -> return readValue(result, step)
                     Step.ReadRows -> return readRows(result)
@@ -669,6 +681,8 @@ internal class PlanRunner(
                     attempt == Attempt.RETRY -> StepResult.Done
                     else -> StepResult.Skipped
                 })
+                if (attempt == Attempt.REPAIR && reaches(index) && step is Step.Tap && step.stepClass != StepClass.IRREVERSIBLE &&
+                    step.goal != plan.steps[index].goal) return act(result)
                 if (goalHeldBefore || step is Step.Scroll || !needsImage(result) || mismatchedObservation == observation) act(result)
                 else checkImage(result)
             }
@@ -737,6 +751,44 @@ internal class PlanRunner(
                 if (index == call.voice) voiceDispatched = true
                 dispatch(step) { done -> screen.tap(button, false, done) }
                 return true
+            }
+
+            private fun search(current: Screen, search: AppSearch, target: Step.Reach) {
+                val app = laneApps[index] ?: return giveUp(FailureReason.APP_LOST)
+                if (current.app != app || current.elements.any(Element::password)) return giveUp(FailureReason.REFUSED)
+                if (search.results(current)) {
+                    journal.observe(entry, "query_and_result_controls", nodes = current.listed.size)
+                    return succeed(StepResult.Done)
+                }
+                if (search.submitted) return
+                if (entry.number in alreadyDispatched) return giveUp(FailureReason.EFFECT_UNKNOWN)
+                val field = search.field(current)
+                if (phase == Phase.WAITING) {
+                    if (field == null || search.typed && field.text != search.query) return
+                    record(StepResult.Done)
+                    return replace(this, ActiveStep(index, target, lane, Attempt.RETRY))
+                }
+                if (field != null) {
+                    if (field.text == search.query) {
+                        search.submitted = true
+                        journal.observe(entry, "verified_search_field", nodes = current.listed.size)
+                        val submit = Step.Press(DeviceKey.ENTER, WrittenGoal.Shown(Label("Search results")), StepClass.IRREVERSIBLE)
+                        return dispatch(submit) { done -> screen.submitSearch(app, search.query, done) }
+                    }
+                    if (search.typed) return
+                    journal.observe(entry, "search_input", nodes = current.listed.size)
+                    search.typed = true
+                    val type = Step.Type(At.Number(current.listed.indexOf(field) + 1, field), search.query)
+                    return dispatch(type) { done -> screen.type(field, search.query, done) }
+                }
+                val opener = search.opener(current)
+                if (!search.opened && !search.typed && opener != null) {
+                    journal.observe(entry, "search_opener", nodes = current.listed.size)
+                    search.opened = true
+                    val tap = Step.Tap(At.Number(current.listed.indexOf(opener) + 1, opener), WrittenGoal.Shown(Label("Search field")), StepClass.READ)
+                    return dispatch(tap) { done -> screen.tap(opener, false, done) }
+                }
+                if (!search.opened && !search.typed) fail(FailureReason.DELEGATED)
             }
 
             private fun needsImage(screen: Screen) = (step.goal as? WrittenGoal.Shown)?.let {
@@ -820,7 +872,7 @@ internal class PlanRunner(
                 is Step.Tap -> ScreenMatch.holds(step.goal, current, laneApps[index], screenDecision != null)
                 is Step.Gesture -> ScreenMatch.holds(step.goal, current, laneApps[index], screenDecision != null)
                 is Step.Press -> ScreenMatch.holds(step.goal, current, laneApps[index], screenDecision != null)
-                is Step.Reach -> ScreenMatch.reach(step.goal, current, laneApps[index], screenDecision != null)
+                is Step.Reach -> searches[index]?.results(current) ?: ScreenMatch.reach(step.goal, current, laneApps[index], screenDecision != null)
                 is Step.SetLevel -> leveled(current, step)
                 is Step.Type -> typed(current, step, step.text)
                 is Step.TypeValue -> copiedText()?.let { typed(current, step, it) } == true
@@ -910,6 +962,7 @@ internal class PlanRunner(
                 decisionCount++
                 val request = ScreenDecisionRequest(
                     UUID.randomUUID().toString(), task, purpose, name, observationText, actions,
+                    notification = plan.notificationEvidence[goalIndex],
                 )
                 val pending = Decision(current, app, request, chooser)
                 decision = pending
@@ -1238,6 +1291,9 @@ internal class PlanRunner(
                         picker = beforePicker(current, step, element)
                         val tap: ((ActionResult) -> Unit) -> Unit = { done ->
                             if (nextPairRow != null) matchedRowDispatched = true
+                            if (showFrames && current.elements.none(Element::password)) {
+                                targetImage = entry.app?.let { app -> runCatching { screen.tapThumbnail(app, element) }.getOrNull() }
+                            }
                             screen.tap(element, mayOrderOrPay(step), done)
                         }
                         tap
@@ -1434,14 +1490,19 @@ internal class PlanRunner(
                 if (result == StepResult.Done && attachesReceipt(index)) attachments.confirmed(attachment(pairs[turn]))
                 record(result)
                 if (attempt == Attempt.REPAIR) {
+                    if (reaches(index) && result == StepResult.Done && !goalHeldBefore) supervisedSteps.remove(index)
                     val planned = written(plan.steps[index])
-                    if (step.goal != planned.goal) return replace(this, ActiveStep(index, planned, lane, Attempt.RETRY))
+                    if (searches[index] != null || step.goal != planned.goal) return replace(this, ActiveStep(index, planned, lane, Attempt.RETRY))
                 }
                 listener.onEvent(if (result == StepResult.Skipped) RunEvent.StepSkipped(index) else RunEvent.StepDone(index))
                 completed(this)
             }
 
             private fun fail(reason: FailureReason) {
+                if (searches[index]?.submitted == true) {
+                    journal.observe(entry, "results_unverified")
+                    return giveUp(reason)
+                }
                 if (phase != Phase.REPAIRING && askRepair(reason)) return
                 giveUp(reason)
             }
@@ -1518,6 +1579,7 @@ internal class PlanRunner(
                 private var call: DecisionCall? = null
                 private var block: ScreenBlock? = null
                 private var approval: Screen? = null
+                private var observed: Screen? = null
 
                 fun cancel() {
                     capture?.cancel()
@@ -1541,27 +1603,60 @@ internal class PlanRunner(
                         if (target !in seen.numbered) return giveUp(reason)
                         approval = usable
                     }
+                    observed = usable
                     block = seen
-                    repairsAsked[index] = repairsAsked.getOrDefault(index, 0) + 1
-                    runRepairsAsked++
                     val request = StepRepairRequest(
                         UUID.randomUUID().toString(), checkNotNull(entry.screen).name, goal, plan.task, written(plan.steps[index]), nodes[index].purpose, reason,
                         seen.text, tried[index].orEmpty().toList(), supervise,
+                        notification = plan.notificationEvidence[index],
                     )
-                    listener.onEvent(RunEvent.ScreenAction(index, if (reaches(index)) StepRepair.REACH_ACTIVITY else StepRepair.ACTIVITY))
+                    listener.onEvent(RunEvent.ScreenAction(index, if (supervise) StepRepair.SUPERVISION else if (reaches(index)) StepRepair.REACH_ACTIVITY else StepRepair.ACTIVITY))
                     if (!supervise || !screen.repairVisionAllowed()) return send(request)
                     capture = screen.repairFrame(app) { jpeg -> post {
                         if (!current()) return@post
                         screen.read(app) { fresh -> post frame@{
                             if (!current()) return@frame
-                            if (fresh == null || fresh.app != app || fresh.elements.any(Element::password) ||
-                                ScreenBlock.of(fresh).text != request.screen) return@frame giveUp(reason)
+                            if (refreshIfChanged(fresh)) return@frame
                             send(request.copy(screenshotJpeg = jpeg?.takeIf { screen.repairVisionAllowed() }))
                         } }
                     } }
                 }
 
+                private fun refreshIfChanged(fresh: Screen?): Boolean {
+                    if (fresh == null || fresh.app != app || fresh.listed.isEmpty() || fresh.elements.any(Element::password)) {
+                        giveUp(reason)
+                        return true
+                    }
+                    if (ScreenBlock.of(fresh).text == block?.text) return false
+                    if (!reaches(index) || cannotUndo()) {
+                        giveUp(reason)
+                    } else if (reached(fresh, written(plan.steps[index]))) {
+                        repair = null
+                        replace(this@ActiveStep, ActiveStep(index, written(plan.steps[index]), lane, Attempt.RETRY))
+                    } else {
+                        journal.observe(entry, "screen_changed", sentId, fresh.listed.size)
+                        if (sentId == null && supervise) {
+                            val count = discardedFrames.getOrDefault(index, 0) + 1
+                            discardedFrames[index] = count
+                            if (count > 3) {
+                                giveUp(reason, EscalationKind.NO_BUDGET)
+                                return true
+                            }
+                        }
+                        val next = RepairRequest(reason, goal, app, repairer, supervise)
+                        repair = next
+                        next.ask(fresh)
+                    }
+                    return true
+                }
+
+                private var sentId: String? = null
                 private fun send(request: StepRepairRequest) {
+                    if (runRepairsAsked >= StepRepair.PER_RUN) return giveUp(reason, EscalationKind.NO_BUDGET)
+                    repairsAsked[index] = repairsAsked.getOrDefault(index, 0) + 1
+                    runRepairsAsked++
+                    sentId = request.requestId
+                    journal.observe(entry, if (supervise) "supervision" else "executor", sentId, block?.numbered?.size)
                     val pending = repairer.repair(request) { raw -> post { answer(raw) } }
                     if (repair === this) call = pending else pending.cancel()
                 }
@@ -1569,8 +1664,17 @@ internal class PlanRunner(
                 private fun answer(raw: Any?) {
                     if (!current() || call == null) return
                     call = null
+                    if (raw != null && reaches(index)) {
+                        screen.read(app) { fresh -> post {
+                            if (current() && !refreshIfChanged(fresh)) applyAnswer(raw)
+                        } }
+                    } else applyAnswer(raw)
+                }
+
+                private fun applyAnswer(raw: Any?) {
                     repair = null
                     if (raw == null) {
+                        journal.observe(entry, "unavailable", sentId)
                         if (!review()) giveUp(reason, EscalationKind.UNAVAILABLE)
                         return
                     }
@@ -1587,6 +1691,9 @@ internal class PlanRunner(
                         }
                         is RepairCheckResult.Invalid -> reject(raw, checked.errors)
                         is RepairCheckResult.Valid -> {
+                            if (reaches(index) && checked.step is Step.Tap && reached(checkNotNull(observed), checked.step)) {
+                                return reject(raw, listOf("The goal already holds. Choose a different control and a goal that changes, such as a disappearing screen title."))
+                            }
                             val fresh = approval
                             if (fresh != null) {
                                 val proposal = checked.step as? Step.Tap
@@ -1619,6 +1726,7 @@ internal class PlanRunner(
                 }
 
                 private fun reject(raw: Any?, errors: List<String>) {
+                    journal.observe(entry, "rejected", sentId)
                     tried.getOrPut(index) { mutableListOf() } += RepairTry.Rejected(raw, errors)
                     if (supervise) return giveUp(reason, EscalationKind.FAILED)
                     if (!review()) requestRepair(reason, goal, app, repairer)
@@ -1647,7 +1755,7 @@ internal class PlanRunner(
                     }
                 } else null
                 trace?.finish(stepAttempt, outcome)
-                listener.onStepFrame(StepFrame(runId, entry.number, index, result, jpeg))
+                listener.onStepFrame(StepFrame(runId, entry.number, index, result, jpeg, targetImage.takeUnless { result == StepResult.Stopped }))
             }
         }
     }
