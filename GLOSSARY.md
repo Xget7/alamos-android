@@ -262,6 +262,12 @@ A plan step that names one result that the user can see, with its full purpose a
 Qwen finds the controls on the fresh screen and writes one checked step at a time until the goal shows.
 _Avoid_: sub-goal, macro, delegated tap
 
+**Preview**:
+A read-only task that ends with a `peek` step.
+The phone opens the first matched item, Qwen opens the screens that the purpose names with steps of the class `read`, and the phone goes back to the list.
+The task result gives each screen to the cloud planner, so that it writes the loop with labels that it saw.
+_Avoid_: dry run, probe, scout
+
 **Escalation**:
 The handover of a failed step from Qwen to the cloud planner, with its cause, the tried repairs and the current screen block.
 _Avoid_: fallback, bounce

@@ -25,6 +25,8 @@ internal sealed interface Goal {
 
     data object OnMainScreen : Goal
 
+    data object Previewed : Goal
+
     data class Level(val level: Int) : Goal
 }
 
@@ -179,6 +181,12 @@ internal sealed interface Step {
         override val goal get() = Goal.OnMainScreen
     }
 
+    data object Peek : Step {
+        override val verb get() = Verb.PEEK
+        override val stepClass get() = StepClass.READ
+        override val goal get() = Goal.Previewed
+    }
+
     data class Type(override val at: At, val text: String) : Targeted {
         override val verb get() = Verb.TYPE
         override val stepClass get() = StepClass.REVERSIBLE
@@ -252,6 +260,8 @@ internal data class Plan(
     val screens: List<ScreenName> get() = graph.screens
 
     val endsOnMainScreen: Boolean get() = steps.last() == Step.Show
+
+    val previews: Boolean get() = steps.last() == Step.Peek
 
     val canRecoverTransfer: Boolean
         get() = steps.any { it is Step.TypeValue } && steps.all {

@@ -2,6 +2,8 @@ package app.alamos.agent.domain.agent
 
 import app.alamos.agent.domain.command.PlanWire
 import app.alamos.agent.domain.executor.Escalation
+import app.alamos.agent.domain.executor.Preview
+import app.alamos.agent.domain.executor.PreviewMove
 import app.alamos.agent.domain.executor.RepairTry
 import app.alamos.agent.domain.executor.RunWire
 import app.alamos.agent.domain.function.FunctionOutcome
@@ -61,9 +63,22 @@ internal object ToolText {
     const val ERROR_SEPARATOR = "; "
     const val MAX_TEXT = 3_000
     const val MAX_CALL_TEXT = 2_000
+    const val MAX_TURN_TOOL_RESULT_CHARS = 6_000
+    const val PREVIEW_NO_PAIRS = "No row matched a picture. The phone opened no item and changed nothing."
+    const val PREVIEW_LIST_NOT_SHOWN = " The list did not show again after the back key presses."
+    const val PREVIEW_LIST = "the list"
     const val FUNCTION_UNAVAILABLE = "unavailable: The phone has no AppFunction service."
     const val FUNCTION_CODE = "failed: The function gave the error code "
     const val FUNCTION_CODE_END = "."
+
+    fun previewed(pairs: Int, screens: Int) =
+        "Previewed the first of $pairs ${if (pairs == 1) "pair" else "pairs"} in $screens ${if (screens == 1) "screen" else "screens"}. Nothing changed."
+
+    fun previewDropped(screens: Int) =
+        " The size limit removed the last ${if (screens == 1) "screen" else "$screens screens"} from this result."
+
+    fun previewHeading(number: Int, count: Int, move: PreviewMove?) = "Screen $number of $count: " +
+        if (move == null) PREVIEW_LIST else "after ${move.verb.wire}" + move.label?.let { " \"$it\"" }.orEmpty()
 }
 
 internal enum class TaskResultStatus(val wire: String) {
@@ -102,16 +117,30 @@ internal object ToolResults {
         screen: String? = null,
         escalation: Escalation? = null,
         calls: Map<Int, FunctionOutcome> = emptyMap(),
+        screenLimit: Int = ToolText.MAX_TEXT,
     ): String =
         JsonText.write(buildMap {
             put(ToolField.STATUS, status.wire)
             step?.let { put(ToolField.STEP, it) }
             reason?.let { put(ToolField.REASON, cut(it)) }
             evidence?.let { put(ToolField.EVIDENCE, cut(it)) }
-            screen?.let { put(ToolField.SCREEN, cut(it)) }
+            screen?.let { put(ToolField.SCREEN, cut(it, screenLimit)) }
             escalation?.let { put(ToolField.ESCALATION, escalated(it)) }
             if (calls.isNotEmpty()) put(ToolField.CALLS, called(calls))
         })
+
+    fun previewed(preview: Preview, calls: Map<Int, FunctionOutcome> = emptyMap()): String {
+        if (preview.pairs == 0) return task(TaskResultStatus.CONFIRMED, evidence = ToolText.PREVIEW_NO_PAIRS, calls = calls)
+        val count = preview.screens.size
+        val blocks = preview.screens.mapIndexed { index, it -> ToolText.previewHeading(index + 1, count, it.move) + "\n" + it.block }
+        val kept = (count downTo 1).firstOrNull { blocks.take(it).joinToString("\n").length <= ToolText.MAX_TURN_TOOL_RESULT_CHARS }
+            ?: count.coerceAtMost(1)
+        val text = blocks.take(kept).joinToString("\n").takeIf { kept > 0 }
+        val evidence = ToolText.previewed(preview.pairs, count) +
+            (if (preview.listShown) "" else ToolText.PREVIEW_LIST_NOT_SHOWN) +
+            (if (kept < count) ToolText.previewDropped(count - kept) else "")
+        return task(TaskResultStatus.CONFIRMED, evidence = evidence, screen = text, calls = calls, screenLimit = ToolText.MAX_TURN_TOOL_RESULT_CHARS)
+    }
 
     private fun called(calls: Map<Int, FunctionOutcome>): List<Map<String, Any>> =
         calls.entries.sortedBy { it.key }.map { (index, outcome) ->

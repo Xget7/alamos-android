@@ -28,6 +28,8 @@
     <string name="run_find_timeout">I could not confirm “%1$s” in %2$s. Check the spelling or open the right screen and try again.</string>
     <string name="run_show">Show the app on your screen</string>
     <string name="run_on_main_screen">The app is on your screen.</string>
+    <string name="run_peek">Look at the first matched item</string>
+    <string name="run_previewed">Alamos looked at the first matched item and changed nothing.</string>
     <string name="run_is_selected">%1$s is selected.</string>
     <string name="run_shows_level">%1$s is at %2$s.</string>
     <string name="run_list_read">Alamos read the list.</string>
@@ -124,6 +126,7 @@
     <string name="run_executor_continue">Executor is continuing from the visible control in %1$s</string>
     <string name="run_executor_repairing">Executor is repairing the step in %1$s</string>
     <string name="run_executor_reaching">Executor is finding the steps in %1$s</string>
+    <string name="run_executor_looking">Executor is looking at the screens in %1$s</string>
     <string name="run_executor_choosing">Executor is checking the screen in %1$s</string>
     <string name="run_supervising">Claude is reviewing the step in %1$s</string>
     <string name="run_tap_target">Selected control before tap</string>

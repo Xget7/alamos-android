@@ -279,6 +279,7 @@ class GraphRunTest {
                 is RunEvent.Matched -> "matched ${event.count.matched}/${event.count.rows}"
                 is RunEvent.Called -> return@RunListener
                 is RunEvent.Shown -> "shown ${event.index}"
+                is RunEvent.Previewed -> "previewed ${event.index}"
                 is RunEvent.Ended -> "end ${event.outcome}"
             }
         }
@@ -1209,6 +1210,7 @@ class GraphRunTest {
                 is RunEvent.Matched -> "matched ${event.count.matched}/${event.count.rows}"
                 is RunEvent.Called -> return@RunListener
                 is RunEvent.Shown -> "shown ${event.index}"
+                is RunEvent.Previewed -> "previewed ${event.index}"
                 is RunEvent.Ended -> "end ${event.outcome}"
             }
         }

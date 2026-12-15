@@ -130,6 +130,7 @@ internal object PlanWire {
                 StepClass.entries.firstOrNull { it.wire == step[Key.CLASS] } ?: return null,
             )
             Verb.SHOW -> Step.Show
+            Verb.PEEK -> Step.Peek
             Verb.DONE, Verb.ESCALATE -> null
         }
     }
@@ -202,7 +203,7 @@ internal object PlanWire {
         is Step.SetLevel -> linkedMapOf(Key.DO to step.verb.wire, Key.AT to at(step.at), Key.LEVEL to step.level)
         is Step.Press -> linkedMapOf(Key.DO to step.verb.wire, Key.KEY to step.key.wire, Key.GOAL to goal(step.goal), Key.CLASS to step.stepClass.wire)
         is Step.Reach -> linkedMapOf(Key.DO to step.verb.wire, Key.GOAL to goal(step.goal), Key.CLASS to step.stepClass.wire)
-        Step.Show -> linkedMapOf(Key.DO to step.verb.wire)
+        Step.Show, Step.Peek -> linkedMapOf(Key.DO to step.verb.wire)
     }
 
     private fun at(at: At): Any = when (at) {

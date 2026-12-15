@@ -326,8 +326,8 @@ class PlanCheckTest {
 
     @Test
     fun `the checker refuses a version that it does not know`() {
-        assertEquals(listOf("v: use a supported language version (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)."), errors(JsonText.read("{\"v\":11,\"steps\":[${open()}]}")))
-        assertEquals(listOf("v: use a supported language version (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)."), errors(JsonText.read("{\"steps\":[${open()}]}")))
+        assertEquals(listOf("v: use a supported language version (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)."), errors(JsonText.read("{\"v\":12,\"steps\":[${open()}]}")))
+        assertEquals(listOf("v: use a supported language version (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)."), errors(JsonText.read("{\"steps\":[${open()}]}")))
         assertEquals(listOf("plan: needs an object with v and steps."), errors(listOf(1)))
     }
 

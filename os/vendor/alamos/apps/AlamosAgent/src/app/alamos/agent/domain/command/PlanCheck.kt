@@ -68,6 +68,11 @@ internal class PlanCheck(private val installedApps: () -> Set<String>, private v
             val loop = checked.indexOf(Step.EachMatch)
             checked.indices.filter { checked[it] is Step.Reach && (Step.WaitCode in checked || it < loop) }
                 .forEach { errors += "${Key.STEPS}[$it]" + CheckText.REACH_ALONE }
+            checked.indices.filter { checked[it] == Step.Peek && it != checked.lastIndex }.forEach { errors += "${Key.STEPS}[$it]" + CheckText.PEEK_LAST }
+            if (Step.Peek in checked) {
+                checked.indices.filter { checked[it].verb !in Verb.PREVIEW || checked[it].stepClass != StepClass.READ }
+                    .forEach { errors += "${Key.STEPS}[$it]" + CheckText.PEEK_READ_ONLY }
+            }
             return Plan(version, checked, PlanGraph(checked.indices.map(nodes::getValue)), task)
         }
 
@@ -201,12 +206,17 @@ internal class PlanCheck(private val installedApps: () -> Set<String>, private v
                 Verb.EACH_MATCH -> {
                     inLoop = true
                     loopScreen = node.screen
-                    val rows = nodes[node.inputs.getValue(ResultKind.PAIRS)]?.inputs?.get(ResultKind.ROWS)
-                    if (rows?.let(apps::get) != currentApp) return fail(path + CheckText.NEEDS_ROWS_APP)
+                    if (!rowsInFront(node)) return fail(path + CheckText.NEEDS_ROWS_APP)
                     Step.EachMatch
                 }
+                Verb.PEEK -> if (rowsInFront(node)) Step.Peek else fail(path + CheckText.NEEDS_ROWS_APP)
                 else -> screenStep(verb, step, path, index)
             }
+        }
+
+        private fun rowsInFront(node: StepNode): Boolean {
+            val rows = nodes[node.inputs.getValue(ResultKind.PAIRS)]?.inputs?.get(ResultKind.ROWS)
+            return rows?.let(apps::get) == currentApp
         }
 
         private fun screenStep(verb: Verb, step: Map<*, *>, path: String, index: Int): Step? = when (verb) {

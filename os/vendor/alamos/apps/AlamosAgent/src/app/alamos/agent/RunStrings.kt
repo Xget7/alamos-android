@@ -27,6 +27,8 @@ internal fun runStrings(context: Context) = RunStrings { text, args ->
         RunText.FIND_TIMEOUT -> R.string.run_find_timeout
         RunText.SHOW -> R.string.run_show
         RunText.ON_MAIN_SCREEN -> R.string.run_on_main_screen
+        RunText.PEEK -> R.string.run_peek
+        RunText.PREVIEWED -> R.string.run_previewed
         RunText.IS_SELECTED -> R.string.run_is_selected
         RunText.SHOWS_LEVEL -> R.string.run_shows_level
         RunText.LIST_READ -> R.string.run_list_read
@@ -92,6 +94,7 @@ internal fun runStrings(context: Context) = RunStrings { text, args ->
         RunText.SUPERVISING -> R.string.run_supervising
         RunText.TAP_TARGET -> R.string.run_tap_target
         RunText.EXECUTOR_REACHING -> R.string.run_executor_reaching
+        RunText.EXECUTOR_LOOKING -> R.string.run_executor_looking
         RunText.EXECUTOR_CHOOSING -> R.string.run_executor_choosing
         RunText.STEP_DONE -> R.string.run_step_done
         RunText.STEP_DONE_LATE -> R.string.run_step_done_late

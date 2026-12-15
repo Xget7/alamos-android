@@ -62,6 +62,7 @@ internal class RunTaskState(private val strings: RunStrings, private val labels:
                 StepRepair.SUPERVISION -> RunText.SUPERVISING
                 StepRepair.ACTIVITY -> RunText.EXECUTOR_REPAIRING
                 StepRepair.REACH_ACTIVITY -> RunText.EXECUTOR_REACHING
+                StepRepair.PREVIEW_ACTIVITY -> RunText.EXECUTOR_LOOKING
                 else -> RunText.EXECUTOR_CHOOSING
             }
             return strings(action, appOf(plan, index))
@@ -297,6 +298,7 @@ internal class RunTaskState(private val strings: RunStrings, private val labels:
         Goal.ListRead -> strings(RunText.LIST_READ)
         Goal.Returned -> strings(RunText.FUNCTION_RETURNED, labels.label((step as Step.Call).app))
         Goal.OnMainScreen -> strings(RunText.ON_MAIN_SCREEN)
+        Goal.Previewed -> strings(RunText.PREVIEWED)
         is Goal.Holds, Goal.HoldsValue -> strings(RunText.HAS_NEW_TEXT, (step as? Step.Targeted)?.at?.label ?: strings(RunText.THE_FIELD))
     }
 
@@ -329,6 +331,7 @@ internal class RunTaskState(private val strings: RunStrings, private val labels:
             else -> strings(RunText.REACH, sentence(step))
         }
         Step.Show -> strings(RunText.SHOW)
+        Step.Peek -> strings(RunText.PEEK)
     }
 
     private fun failure(plan: Plan, outcome: RunOutcome.Failed): String {
@@ -383,7 +386,7 @@ internal class RunTaskState(private val strings: RunStrings, private val labels:
 }
 
 internal enum class RunText {
-    EXECUTOR_BACK, EXECUTOR_FORWARD, EXECUTOR_BACKWARD, EXECUTOR_READ, EXECUTOR_CONTINUE, EXECUTOR_REPAIRING, SUPERVISING, TAP_TARGET, EXECUTOR_REACHING, EXECUTOR_CHOOSING,
+    EXECUTOR_BACK, EXECUTOR_FORWARD, EXECUTOR_BACKWARD, EXECUTOR_READ, EXECUTOR_CONTINUE, EXECUTOR_REPAIRING, SUPERVISING, TAP_TARGET, EXECUTOR_REACHING, EXECUTOR_LOOKING, EXECUTOR_CHOOSING,
     OPEN,
     SELECT,
     SCROLL_TO,
@@ -419,6 +422,8 @@ internal enum class RunText {
     FIND_TIMEOUT,
     SHOW,
     ON_MAIN_SCREEN,
+    PEEK,
+    PREVIEWED,
     IS_SELECTED,
     SHOWS_LEVEL,
     LIST_READ,

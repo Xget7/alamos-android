@@ -12,6 +12,7 @@ internal fun interface StepRepair {
         const val ACTIVITY = "repair"
         const val SUPERVISION = "supervision"
         const val REACH_ACTIVITY = "reach"
+        const val PREVIEW_ACTIVITY = "preview"
         const val PER_STEP = 5
         const val REACH_PER_STEP = 10
         const val PER_RUN = 20

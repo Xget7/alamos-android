@@ -65,6 +65,8 @@ internal sealed interface RunEvent {
 
     data class Shown(val index: Int) : RunEvent
 
+    data class Previewed(val index: Int, val preview: Preview) : RunEvent
+
     data class Ended(val outcome: RunOutcome) : RunEvent
 }
 
