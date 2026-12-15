@@ -92,7 +92,10 @@ Without `--replace`, the script shows the directories that it deletes and stops.
 
 ## Tests on the Mac
 
-The Kotlin and Java tests need `KOTLIN_HOME`, the test libraries in `.build/alamos-mac/test-libs` and, for `ui-check-mac.sh`, the framework header jar `.build/alamos-mac/framework/framework.jar`.
+The Kotlin and Java tests need the Kotlin compiler, the test libraries in `.build/alamos-mac/test-libs` and, for `ui-check-mac.sh`, the framework header jar `.build/alamos-mac/framework/framework.jar`.
+`tools/alamos/setup.sh tests` installs Kotlin 2.1.21 in `.build/tools/kotlinc` and checks its SHA-256 sum.
+The scripts use `KOTLIN_HOME` when it names a Kotlin compiler.
+Otherwise they use `.build/tools/kotlinc`, and then `kotlinc` on the `PATH`.
 `tools/alamos/setup.sh tests` gets the test libraries, copies the framework header jar from the main checkout when it has one, and gives the fix for each other missing item.
 When an item is missing, each test script stops and names it.
 

@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Build AlamosAgent on this Mac without Soong and install it on a running guest:
-#   KOTLIN_HOME=<kotlin compiler directory> tools/alamos/sideload-mac.sh <adb serial>
+#   tools/alamos/sideload-mac.sh <adb serial>
 # A development check for when the builder is unreachable. The sideloaded copy is an ordinary
 # debug-signed app: it is not privileged, so it holds no CAPTURE_AUDIO_HOTWORD, and it must be
 # given the assistant role by hand (see os/vendor/alamos/apps/AlamosAgent/README.md).
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
+source "$root/tools/alamos/mac-test-env.sh"
+require_mac_test_env kotlin
 serial=${1:?Supply an adb serial or --build-only}
 app="$root/os/vendor/alamos/apps/AlamosAgent"
 ui="$root/os/vendor/alamos/libs/ui"

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
+source "$root/tools/alamos/mac-test-env.sh"
+require_mac_test_env kotlin
 domain="$root/os/vendor/alamos/apps/AlamosAgent/src/app/alamos/agent/domain"
 out="$root/.build/alamos-mac/command-language"
 target="$root/docs/api/command-language.json"
