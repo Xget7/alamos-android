@@ -278,6 +278,38 @@ class AlamosWindowTest {
     }
 
     @Test
+    fun `the window stays when the user opens it again after a run that gave its app to the user`() {
+        val runner = PlanRunner(
+            HiddenScreens { error("A call step has no screen.") }, NoTestTimers, {}, serial, MemoryPendingTransfers(),
+            functions = { _, done ->
+                done(FunctionOutcome.Returned("{}"))
+                AutoCloseable {}
+            },
+        )
+        val calls = feedOf { _, _, listener ->
+            main.execute { listener.onOpened(runner) }
+            AutoCloseable {}
+        }
+        val show = Plan(
+            Language.CALL_VERSION,
+            listOf(Step.Call(settings, "showPanel", emptyMap(), StepClass.REVERSIBLE, shows = true)),
+            PlanGraph(listOf(StepNode("show", null, purpose = "Show the panel"))),
+            "Show the panel",
+        )
+        window.link(calls)
+        drain()
+        assertTrue(calls.start("Panel", thread, show))
+        window.unlink()
+        drain()
+
+        window.link(calls)
+        drain()
+
+        assertEquals(0, surface.hides)
+        assertEquals("DONE 1/1", surface.shown.last())
+    }
+
+    @Test
     fun `a window with no feed holds nothing and shows no task`() {
         window.link(null)
 

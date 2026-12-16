@@ -48,6 +48,12 @@ internal sealed interface TurnEvent {
 
     data class Round(override val requestId: String, val model: String?, val usage: Map<String, Any?>?) : TurnEvent
 
+    /** The loop starts to answer again, with the end of a task that continued after its turn. */
+    data class Reporting(override val requestId: String) : TurnEvent
+
+    /** The end of a task that continued after its turn, as its tool result. */
+    data class TaskEnded(override val requestId: String, val content: String) : TurnEvent
+
     data class Ended(override val requestId: String, val end: TurnEnd) : TurnEvent
 }
 
@@ -56,8 +62,10 @@ internal interface AgentTurns {
 
     fun cancel()
 
+    /** Stops the open turn. The next message starts the session of this task. */
     fun newSession(id: String)
 
+    /** Stops the open turn. The next message continues this stored session. */
     fun openSession(id: String)
 }
 
@@ -103,6 +111,11 @@ internal class AgentTurnLoop(
         var result: String? = null
     }
 
+    /** The session that replaces this one when the open turn ends, and the message that waits for it. */
+    private class NextSession(val id: String, val stored: Boolean) {
+        var message: UserRequest? = null
+    }
+
     private var session: AgentSession? = null
     private var phase: Phase = Phase.Idle
     private var request: UserRequest? = null
@@ -110,33 +123,41 @@ internal class AgentTurnLoop(
     private var replied = false
     private var detached: Slot? = null
     private val reports = mutableListOf<String>()
-    private var renew: String? = null
+    private var nextSession: NextSession? = null
     private var unread = false
 
     override fun send(request: UserRequest) = onOwner { receive(request) }
 
-    override fun cancel() = onOwner { stop() }
-
-    override fun newSession(id: String) = onOwner {
-        if (phase === Phase.Idle) {
-            startSession(id)
-        } else {
-            renew = id
-            stop()
+    override fun cancel() = onOwner {
+        nextSession?.let { session ->
+            session.message?.let { emit(TurnEvent.Ended(it.id.key, TurnEnd.Stopped)) }
+            session.message = null
         }
+        stop()
     }
 
-    override fun openSession(id: String) = onOwner {
-        if (phase !== Phase.Idle) return@onOwner
-        try {
-            sessions.select(id)
-        } catch (_: RuntimeException) {
-            return@onOwner
-        }
-        reset(null)
+    override fun newSession(id: String) = change(NextSession(id, stored = false))
+
+    override fun openSession(id: String) = change(NextSession(id, stored = true))
+
+    private fun change(session: NextSession) = onOwner {
+        nextSession = session
+        if (phase === Phase.Idle) enterNext() else stop()
+    }
+
+    private fun enterNext() {
+        val entered = nextSession ?: return
+        nextSession = null
+        if (entered.stored) select(entered.id) else startSession(entered.id)
+        entered.message?.let(::receive)
     }
 
     private fun receive(next: UserRequest) {
+        nextSession?.let { session ->
+            if (session.message == null) session.message = next
+            else emit(TurnEvent.Ended(next.id.key, TurnEnd.Busy))
+            return
+        }
         when (val current = phase) {
             Phase.Idle -> {
                 if (!appendUser(next)) return emit(TurnEvent.Ended(next.id.key, TurnEnd.Unsaved))
@@ -313,6 +334,7 @@ internal class AgentTurnLoop(
         if (slot === detached) {
             if (progress is ToolProgress.Done) {
                 detached = null
+                request?.let { emit(TurnEvent.TaskEnded(it.id.key, progress.content)) }
                 report(progress.content)
             }
             return
@@ -354,6 +376,7 @@ internal class AgentTurnLoop(
     private fun postReport() {
         if (!replied || rounds >= TurnLimits.MAX_ROUNDS) return
         rounds = 0
+        request?.let { emit(TurnEvent.Reporting(it.id.key)) }
         post()
     }
 
@@ -365,11 +388,7 @@ internal class AgentTurnLoop(
         }
         request?.let { emit(TurnEvent.Ended(it.id.key, result)) }
         replied = result is TurnEnd.Replied
-        val next = renew
-        if (next != null) {
-            renew = null
-            return startSession(next)
-        }
+        if (nextSession != null) return enterNext()
         if (reports.isEmpty()) return
         reports.forEach { append(AgentMessage.RunReport(it)) }
         reports.clear()
@@ -389,6 +408,15 @@ internal class AgentTurnLoop(
     private fun close(streaming: Phase.Streaming) {
         streaming.handle?.cancel()
         streaming.handle = null
+    }
+
+    private fun select(id: String) {
+        try {
+            sessions.select(id)
+        } catch (_: RuntimeException) {
+            return
+        }
+        reset(null)
     }
 
     private fun startSession(id: String) {

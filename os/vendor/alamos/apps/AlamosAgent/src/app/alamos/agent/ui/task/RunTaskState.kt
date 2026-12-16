@@ -85,8 +85,8 @@ internal class RunTaskState(private val strings: RunStrings, private val labels:
         }
         val snapshots = buildList {
             progress.stepFrames.forEachIndexed { i, frame ->
-                frame.target?.let {
-                    add(StepSnapshot(size, texts[frame.index], strings(RunText.TAP_TARGET), it, TaskStatus.RUNNING))
+                if (frame.selected) {
+                    add(StepSnapshot(size, texts[frame.index], strings(RunText.TAP_TARGET), frame.target, TaskStatus.RUNNING))
                 }
                 add(results[i].copy(number = size))
             }

@@ -293,6 +293,7 @@ internal class AlamosSession(
             screen.visibility = if (board) View.VISIBLE else View.GONE
             val turn = TurnDisplay.state
             screen.textInput = turn.composing || turn.phase == TurnDisplay.Phase.TYPING
+            screen.chatsLocked = task.working
             when (scene) {
                 is SessionScene.Task -> screen.show(scene.state)
                 is SessionScene.Typing -> if (scene != composed) {
@@ -322,7 +323,7 @@ internal class AlamosSession(
         val board = screen ?: return
         when (tab) {
             AlamosTab.ASSISTANT -> Unit
-            AlamosTab.HISTORY -> task.chats { board.chats(it, locked = task.running) }
+            AlamosTab.HISTORY -> task.chats(board::chats)
             AlamosTab.TASKS -> {
                 board.access(access.on())
                 task.tasks(board::tasks)

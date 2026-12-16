@@ -146,7 +146,13 @@ The executor runs a checked plan of the command language on the hidden screen, o
    Stop while Alamos answers cancels the turn and ends the task `STOPPED`; `close()` cancels it and clears the task.
    An event that comes after the cancel changes nothing.
    One turn is open at a time: `ask()` and `start()` refuse while a turn is open or a run works, except a message for the open run, which goes to the loop.
-   A message that the loop refuses as busy waits and is sent when the open turn ends.
+   The last line about a run is also a turn: Alamos writes it after the run ended, and the text input shows Stop until it ends.
+   A message that the user sends in that time waits, and the loop gets it when the open turn ends.
+   Stop also ends the message that waits.
+   `working` is true while the phone does a task, checks its result or waits for Accept.
+   While `working` is true, the chat stays open: `open()` and `newChat()` refuse.
+   With no task at work, `open()` and `newChat()` stop the open turn, so a late event cannot write in the chat that the user opened.
+   When the user selects two chats, only the last one opens.
    A request ID that already ran is refused, so a repeated dispatch cannot run a completed action again.
    `load()` takes the selected task of the previous process and shows it as done or interrupted.
    It gives no state when no task is open.
@@ -519,6 +525,7 @@ An invalid value gives no router URL.
    The loop posts it, and Alamos writes the closing line.
 8. A message that arrives during a run answers the open `start_task` call with `running`.
    The run end then goes to the loop as a `run_report` system message, and Alamos writes the closing line.
+   The row of the task keeps the running state until the run ends, and then shows the result of the run.
 
 Alamos answers in the language of the latest user message.
 The locale of the phone does not select the language.
@@ -625,7 +632,8 @@ Opening AlamOS resumes a saved conversation. Swipe right to open History or left
 
 `StoredChats` reads both stores on the journal thread and answers on the main thread.
 The chat of a task has the id `ses_` plus the task id (`ChatLinks`).
-A chat opens only while no turn or run is in progress, so the turn in progress keeps its chat.
+A chat opens only while the phone does no task, so the task at work keeps its chat.
+The history drawer locks and unlocks its other chats when that changes.
 The actions of a turn show as one turn row of the Alamos screen, and a tap opens the row to the actions in the order of the events.
 A saved chat keeps the actions and not the times, so its turn rows show no time.
 The row `Waiting for <name>` is for a `ToolActivity` of the kind `AGENT`; no tool of the turn loop makes one.

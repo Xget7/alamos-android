@@ -52,7 +52,7 @@ class TalkActivity : Activity() {
         }, { tab ->
             when (tab) {
                 AlamosTab.ASSISTANT -> Unit
-                AlamosTab.HISTORY -> task.chats { board.chats(it, locked = task.running) }
+                AlamosTab.HISTORY -> task.chats(board::chats)
                 AlamosTab.TASKS -> { board.access(access.on()); task.tasks(board::tasks) }
             }
         }, { generation++; restore = false }, { opened ->
@@ -104,6 +104,7 @@ class TalkActivity : Activity() {
         val state = task.state
         val turn = TurnDisplay.state
         board.textInput = true
+        board.chatsLocked = task.working
         if (restore && task.known) {
             restore = false
             if (state == null) {

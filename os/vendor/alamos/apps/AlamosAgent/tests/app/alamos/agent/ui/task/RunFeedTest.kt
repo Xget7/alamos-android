@@ -160,6 +160,7 @@ class RunFeedTest {
     private val serial = QueueExecutor()
     private val main = QueueExecutor()
     private val shown = mutableListOf<String>()
+    private val pictures = mutableListOf<Int>()
     private val opener = HeldOpener()
     private lateinit var screen: StillScreen
 
@@ -266,15 +267,20 @@ class RunFeedTest {
     }
 
     @Test
-    fun `a chat does not open and a new chat does not start while a turn is open`() {
+    fun `another chat and a new chat each stop the turn that is open`() {
         val feed = held()
         saved("ses_other", AgentMessage.User("Hello"))
         feed.ask(typed("hello", "Open Wi-Fi"))
 
-        assertFalse(open(feed, "ses_other"))
-        assertFalse(feed.newChat())
-        assertTrue(turns.opened.isEmpty())
-        assertEquals("Open Wi-Fi", feed.state?.thread?.first()?.text)
+        assertTrue(open(feed, "ses_other"))
+        assertEquals(listOf("ses_other"), turns.opened)
+        assertEquals("Hello", feed.state?.thread?.single()?.text)
+
+        feed.ask(typed("again", "Open Bluetooth"))
+        assertTrue(feed.newChat())
+        assertEquals(1, turns.cancels)
+        assertNull(feed.state)
+        assertFalse(feed.running)
     }
 
     @Test
@@ -347,6 +353,7 @@ class RunFeedTest {
     }
 
     private fun record(state: TaskState?) {
+        pictures += state?.snapshots?.size ?: 0
         shown += state?.let { "${it.status} ${it.reached}/${it.steps.size} ${it.step}" } ?: "idle"
     }
 
@@ -373,7 +380,10 @@ class RunFeedTest {
         assertTrue(feed.start("Wi-Fi", thread, plan("Wi-Fi")))
         drain()
 
-        assertEquals(listOf("idle", "RUNNING 0/2 Open Settings", "RUNNING 1/2 Select Wi-Fi", "RUNNING 2/2 ", "DONE 2/2 "), shown)
+        // Each step shows two times: when it works and when its picture comes.
+        val working = listOf("RUNNING 0/2 Open Settings", "RUNNING 1/2 Select Wi-Fi").flatMap { listOf(it, it) }
+        assertEquals(listOf("idle") + working + listOf("RUNNING 2/2 ", "DONE 2/2 "), shown)
+        assertEquals(listOf(0, 1, 1, 2, 2, 2), pictures.drop(1))
     }
 
     @Test
@@ -698,7 +708,7 @@ class RunFeedTest {
 
         assertEquals(
             listOf("RUNNING 0/2 Open Settings", "RUNNING 1/2 Select Wi-Fi", "RUNNING 2/2 ", "DONE 2/2 "),
-            shown.takeLast(4),
+            shown.distinct().takeLast(4),
         )
         assertEquals(listOf<TaskEnd>(TaskEnd.Ran(RunOutcome.Done, null)), ends)
         assertTrue(states.last()!!.showTaskCard)

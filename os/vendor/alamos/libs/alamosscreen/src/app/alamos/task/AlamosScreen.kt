@@ -467,9 +467,10 @@ class AlamosScreen(context: Context) : FrameLayout(context) {
         showHeader()
     }
 
-    fun chats(entries: List<ChatEntry>, locked: Boolean) {
-        drawer.update(entries, locked)
-    }
+    fun chats(entries: List<ChatEntry>) = drawer.update(entries)
+
+    /** The shown chat stays open, so the drawer opens no other chat. */
+    var chatsLocked: Boolean by drawer::locked
 
     fun tasks(entries: List<TaskEntry>) = pages.tasks(entries)
 
@@ -574,9 +575,9 @@ class AlamosScreen(context: Context) : FrameLayout(context) {
     }
 
     private fun showInput(state: TaskState) {
-        composer.show(stops = state.status.open, replies = state.acceptsTextReply)
-        composer.typing(textInput || state.acceptsTextReply || (!state.showTaskCard && state.status.open))
-        showComposer(state.status.open || textInput || state.acceptsTextReply || voice == AlamosVoice.HEARING || notice != null)
+        composer.show(stops = state.stops, replies = state.acceptsTextReply)
+        composer.typing(textInput || state.acceptsTextReply || (!state.showTaskCard && state.stops))
+        showComposer(state.stops || textInput || state.acceptsTextReply || voice == AlamosVoice.HEARING || notice != null)
     }
 
     private fun showComposer(shows: Boolean) {

@@ -365,4 +365,24 @@ class RunTaskStateTest {
         assertEquals(listOf(1, 2, 3, 4), task.snapshots.map { it.image!!.first().toInt() })
         assertEquals("Selected control before tap", task.snapshots[1].status)
     }
+
+    @Test
+    fun `a past step keeps its number and its picture when the oldest pictures go`() {
+        fun frame(number: Int) = StepFrame(
+            "run", number, 1, StepResult.Done, ByteArray(HALF_MB) { number.toByte() }, ByteArray(HALF_MB) { (-number).toByte() },
+        )
+        val four = (1..4).fold(RunProgress.START) { progress, number -> progress.withFrame(frame(number)) }
+        val selected = state(four).snapshots[5]
+        assertEquals(3, selected.image!!.first().toInt())
+
+        val later = state(four.withFrame(frame(5))).snapshots
+
+        assertEquals(3, later.single { it.number == selected.number }.image!!.first().toInt())
+        assertEquals((0..9).toList(), later.map { it.number })
+        assertEquals(null, later.first().image)
+    }
+
+    private companion object {
+        const val HALF_MB = 512 * 1024
+    }
 }

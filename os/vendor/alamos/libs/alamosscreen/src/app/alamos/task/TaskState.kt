@@ -16,7 +16,7 @@ enum class ActivityKind {
     APPS_FIND, DEFAULT_APPS, NOTIFICATIONS, FOREGROUND_APP, LOCATION, WIFI_LIST, ACCOUNTS, TASK_START, TASK_STOP, WAITING, OTHER,
 }
 
-enum class ActivityState { RUNNING, DONE, FAILED, STOPPED }
+enum class ActivityState { RUNNING, DONE, NOT_CONFIRMED, FAILED, STOPPED }
 
 data class AppOption(val label: String, val packageName: String)
 
@@ -91,6 +91,8 @@ data class TaskState(
     val read: ReadReceipt? = null,
     val onMainScreen: Boolean = false,
     val worksOnScreen: Boolean = true,
+    /** The task ended and Alamos still writes its answer. */
+    val answering: Boolean = false,
 )
 
 val TaskState.headsScreen: Boolean
@@ -134,3 +136,7 @@ val TaskStatus.dot: Int
 
 val TaskStatus.open: Boolean
     get() = this == TaskStatus.RUNNING
+
+/** The user can stop the task or the answer, and Alamos takes no new request until then. */
+val TaskState.stops: Boolean
+    get() = status.open || answering

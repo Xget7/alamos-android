@@ -26,7 +26,13 @@ import app.alamos.task.WorkSpan
 
 internal class ChatThread {
     private val settled = mutableListOf<Message>()
+
+    /** A message of the user that came while Alamos wrote. Its rows stay below the text that it did not ask for. */
+    private val waiting = mutableListOf<Message>()
     private val writing = StringBuilder()
+
+    /** The call of a task that continues after its turn. */
+    private var detached: String? = null
     private var serial = 0
     private var writingKey = ""
 
@@ -41,6 +47,8 @@ internal class ChatThread {
     fun reset(next: List<Message>, read: ReadReceipt? = null) {
         settled.clear()
         settled += next
+        waiting.clear()
+        detached = null
         writing.clear()
         serial = next.size
         this.read = read?.takeIf { next.getOrNull(it.message)?.fromUser == true }
@@ -59,6 +67,23 @@ internal class ChatThread {
             .firstOrNull { text == it.label + " (" + it.packageName + ")" }
         settled += Message(fromUser = true, text = chosen?.label ?: text, key = key(MESSAGE))
         if (at != null) settled += Message(fromUser = false, text = "", key = key(WORK), work = WorkSpan(at))
+        publish()
+    }
+
+    /** The last message of the user waits until [resume], and what Alamos writes goes above it. */
+    fun hold() {
+        val from = settled.indexOfLast { it.fromUser }
+        if (waiting.isNotEmpty() || from < 0) return
+        waiting += settled.removeAt(from)
+        if (settled.getOrNull(from)?.work != null) waiting += settled.removeAt(from)
+        publish()
+    }
+
+    fun resume() {
+        if (waiting.isEmpty()) return
+        close()
+        settled += waiting
+        waiting.clear()
         publish()
     }
 
@@ -124,10 +149,14 @@ internal class ChatThread {
         }
         val text = (data?.get(ToolField.TEXT) ?: data?.get(ToolField.REASON)) as? String
         val status = data?.get(ToolField.STATUS) as? String
+        if (status == TaskResultStatus.RUNNING.wire) {
+            detached = message.toolCallId
+            return
+        }
         val state = when {
             text == ToolText.STOPPED_BY_USER || status in STOPPED_TASK -> ActivityState.STOPPED
-            status == TaskResultStatus.RUNNING.wire -> ActivityState.RUNNING
-            status in SETTLED_TASK || (status == null && data?.get(ToolField.OK) == true) -> ActivityState.DONE
+            status == TaskResultStatus.CONFIRMED.wire || (status == null && data?.get(ToolField.OK) == true) -> ActivityState.DONE
+            status == TaskResultStatus.NOT_CONFIRMED.wire -> ActivityState.NOT_CONFIRMED
             else -> ActivityState.FAILED
         }
         val answer = (text ?: status).orEmpty().trim().take(MAX_DETAIL)
@@ -146,6 +175,13 @@ internal class ChatThread {
         publish()
     }
 
+    /** The end of the task that continued after its turn. */
+    fun taskEnded(content: String) {
+        val call = detached ?: return
+        detached = null
+        result(AgentMessage.Tool(call, content))
+    }
+
     fun end(stopped: Boolean, at: Long? = null, replied: Boolean = false) {
         close()
         val web = if (stopped) WebState.STOPPED else WebState.FAILED
@@ -161,7 +197,7 @@ internal class ChatThread {
             val page = tool.web
             when {
                 page != null && page.state == WebState.RUNNING -> row.copy(tools = listOf(tool.copy(web = page.copy(state = web))))
-                page == null && tool.state == ActivityState.RUNNING -> row.copy(tools = listOf(tool.copy(state = other)))
+                page == null && tool.state == ActivityState.RUNNING && tool.id != detached -> row.copy(tools = listOf(tool.copy(state = other)))
                 else -> row
             }
         }
@@ -194,7 +230,7 @@ internal class ChatThread {
     private fun written() = Message(fromUser = false, text = writing.toString().trim(), key = writingKey)
 
     private fun publish() {
-        messages = if (writing.isBlank()) settled.toList() else settled + written()
+        messages = if (writing.isBlank()) settled + waiting else settled + written() + waiting
     }
 
     companion object {
@@ -204,7 +240,6 @@ internal class ChatThread {
         private const val CALL = "c:"
         private const val NO_ARGUMENTS = "{}"
         private const val MAX_DETAIL = 600
-        private val SETTLED_TASK = setOf(TaskResultStatus.CONFIRMED.wire, TaskResultStatus.NOT_CONFIRMED.wire)
         private val STOPPED_TASK = setOf(TaskResultStatus.STOPPED.wire, TaskResultStatus.CONSENT_DECLINED.wire)
 
         fun kindOf(tool: String): ActivityKind = when (tool) {
@@ -232,9 +267,10 @@ internal class ChatThread {
                         if (message.toolCalls.isNotEmpty()) thread.tools(message.toolCalls)
                     }
                     is AgentMessage.Tool -> thread.result(message)
-                    is AgentMessage.RunReport -> Unit
+                    is AgentMessage.RunReport -> thread.taskEnded(message.content)
                 }
             }
+            thread.detached = null
             thread.end(stopped = true)
             return thread.messages
         }

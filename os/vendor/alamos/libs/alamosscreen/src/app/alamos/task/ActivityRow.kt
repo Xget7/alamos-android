@@ -100,7 +100,7 @@ internal val ToolActivity.leadsWithName: Boolean
 internal fun Context.stepLabel(activity: ToolActivity): String = activity.web?.let { webLabel(it) } ?: activityLabel(activity)
 
 internal fun Context.activityLabel(activity: ToolActivity): String {
-    val running = activity.state != ActivityState.DONE
+    val running = activity.state != ActivityState.DONE && activity.state != ActivityState.NOT_CONFIRMED
     val name = when (activity.kind) {
         ActivityKind.APPS_FIND -> getString(if (running) R.string.task_act_apps_running else R.string.task_act_apps_done)
         ActivityKind.DEFAULT_APPS -> getString(if (running) R.string.task_act_defaults_running else R.string.task_act_defaults_done)
@@ -121,6 +121,7 @@ internal fun Context.activityLabel(activity: ToolActivity): String {
     }
     return when (activity.state) {
         ActivityState.RUNNING, ActivityState.DONE -> name
+        ActivityState.NOT_CONFIRMED -> getString(R.string.task_act_not_confirmed, name)
         ActivityState.FAILED -> getString(R.string.task_act_failed, name)
         ActivityState.STOPPED -> getString(R.string.task_act_stopped, name)
     }

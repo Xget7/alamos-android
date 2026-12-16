@@ -193,6 +193,10 @@ internal object Scenes {
             defaults, act("a3", "delegate", ActivityKind.WAITING, ActivityState.STOPPED, agent = AGENT),
             status = TaskStatus.STOPPED,
         ),
+        "work-not-confirmed" to working(
+            act("a4", "start_task", ActivityKind.TASK_START, ActivityState.NOT_CONFIRMED, "The fares are on the screen."), answer,
+            status = TaskStatus.DONE,
+        ),
         "incomplete" to screen(at(plan.lastIndex).copy(status = TaskStatus.INCOMPLETE, step = "8 of 9 steps confirmed")),
         "summary" to screen(
             TaskState(

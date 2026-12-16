@@ -191,8 +191,13 @@ internal class ChatRig(
         checkNotNull(opening).onOpened(PlanRunner(HiddenScreens { phone }, NoTestTimers, {}, serial, MemoryPendingTransfers()))
     }
 
-    fun failOpening(reason: FailureReason) {
+    fun failOpening(reason: FailureReason) = failOpeningWhile(reason) {}
+
+    /** The task fails and [act] runs before the feed hears of the report that the loop posts. */
+    fun failOpeningWhile(reason: FailureReason, act: () -> Unit) {
         checkNotNull(opening).onFailed(reason)
+        owner.drain()
+        act()
         settle()
     }
 

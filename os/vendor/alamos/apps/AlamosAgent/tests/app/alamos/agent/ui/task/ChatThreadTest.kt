@@ -85,6 +85,33 @@ class ChatThreadTest {
     }
 
     @Test
+    fun `a stored task that continued after its turn has the result of its report, and stopped with no report`() {
+        val running = listOf(
+            AgentMessage.User("Open Settings"),
+            AgentMessage.Assistant(null, listOf(ToolCall("call_1", "start_task", "{}")), null),
+            AgentMessage.Tool("call_1", ToolResults.task(TaskResultStatus.RUNNING)),
+            AgentMessage.User("Is it done?"),
+            AgentMessage.Assistant("Not yet.", emptyList(), null),
+        )
+        fun row(session: List<AgentMessage>) = ChatThread.of(session).flatMap { it.tools }.single()
+
+        val failed = row(running + AgentMessage.RunReport(ToolResults.task(TaskResultStatus.FAILED)))
+        assertEquals(ActivityState.FAILED, failed.state)
+        assertEquals("start_task\nfailed", failed.detail)
+        assertEquals(ActivityState.STOPPED, row(running).state)
+    }
+
+    @Test
+    fun `a task that its check did not confirm does not show as done`() {
+        val thread = ChatThread()
+        thread.tools(listOf(ToolCall("t1", "start_task", "{}")))
+        thread.result(AgentMessage.Tool("t1", ToolResults.task(TaskResultStatus.NOT_CONFIRMED)))
+        thread.end(stopped = false, replied = true)
+
+        assertEquals(ActivityState.NOT_CONFIRMED, thread.messages.single().tools.single().state)
+    }
+
+    @Test
     fun `reset replaces the thread and drops the text that streams`() {
         val thread = ChatThread()
         thread.user("Hello")

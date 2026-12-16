@@ -30,6 +30,14 @@ class TaskStateTest {
     }
 
     @Test
+    fun `the user can stop a task that runs and an answer that Alamos still writes`() {
+        val done = TaskState("Send", TaskStatus.DONE, listOf(ask), "", steps = listOf(Step("Messages", "Send")))
+        assertTrue(done.copy(status = TaskStatus.RUNNING).stops)
+        assertTrue(done.copy(answering = true).stops)
+        assertFalse(done.stops)
+    }
+
+    @Test
     fun `only a proposed task waits for the user, before its first step`() {
         assertEquals(
             listOf(TaskStatus.PROPOSED, TaskStatus.RUNNING, TaskStatus.DONE, TaskStatus.INCOMPLETE, TaskStatus.STOPPED, TaskStatus.INTERRUPTED),

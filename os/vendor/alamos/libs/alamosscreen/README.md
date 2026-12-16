@@ -91,9 +91,10 @@ The screen fills its window from edge to edge and keeps the system bars clear by
 | `actions` | The choices of the user now. `primary` marks one choice at most. The task card shows them: the primary choice is a white button and the other choice is text with no fill. |
 | `result` | What the task found. `SummaryResult` is one plain sentence, such as "Data Saver is on."; the conversation shows it as an assistant reply after the run ends. `RideResult` shows as a card, and the choices go into the card. With no step text, the step row is hidden. |
 
-The status sets the chip, the mark of the step row, and the button of the text input.
+The status sets the chip and the mark of the step row.
 The chip, the step row and the step list are white and grey only.
-The button stops the task while the status is `RUNNING`, and sends the text if not.
+The button stops while the status is `RUNNING` or `answering` is true, and sends the text if not.
+`answering` is true when the task ended and Alamos still writes its answer.
 With `textInput` false, the text input shows only while the task can be stopped, and it takes no text; only Stop acts.
 The step list shows each step under the name of its app, with a mark for done, current and not started.
 Nothing moves in the list: the step row has the one moving indicator.

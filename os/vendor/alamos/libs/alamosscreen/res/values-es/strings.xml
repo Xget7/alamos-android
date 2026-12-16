@@ -60,6 +60,7 @@
     <string name="task_act_waiting">Esperando a un agente</string>
     <string name="task_act_waited_named">%1$s terminó</string>
     <string name="task_act_waited">El agente terminó</string>
+    <string name="task_act_not_confirmed">%1$s · sin confirmar</string>
     <string name="task_act_failed">%1$s · falló</string>
     <string name="task_act_stopped">%1$s · detenido</string>
     <string name="task_act_details">Detalles de %1$s</string>

@@ -95,6 +95,7 @@
     <string name="task_act_waiting">Waiting for an agent</string>
     <string name="task_act_waited_named">%1$s finished</string>
     <string name="task_act_waited">The agent finished</string>
+    <string name="task_act_not_confirmed">%1$s · not confirmed</string>
     <string name="task_act_failed">%1$s · failed</string>
     <string name="task_act_stopped">%1$s · stopped</string>
     <string name="task_act_details">Details of %1$s</string>

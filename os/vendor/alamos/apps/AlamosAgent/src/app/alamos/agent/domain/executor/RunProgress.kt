@@ -13,6 +13,8 @@ internal data class StepFrame(
     val result: StepResult,
     val jpeg: ByteArray?,
     val target: ByteArray? = null,
+    /** The step selected a control. The picture of that control can go to keep the size limit, and its place stays. */
+    val selected: Boolean = target != null,
 )
 
 internal data class RunProgress(

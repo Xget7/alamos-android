@@ -31,6 +31,8 @@ internal class AlamosWindow(private val surface: TaskSurface) {
         watch?.close()
         watch = null
         feed = null
+        // The state before this moment is old when the window links again, so its change hides nothing.
+        known = false
     }
 
     fun action(id: String) {
@@ -52,7 +54,8 @@ internal class AlamosWindow(private val surface: TaskSurface) {
         if (linked.dismissStopped()) state = linked.state
     }
 
-    val running: Boolean get() = feed?.running == true
+    /** The phone does a task of this chat, so the chat stays on the screen. */
+    val working: Boolean get() = feed?.working == true
 
     fun chats(done: (List<ChatEntry>) -> Unit) = feed?.chats(done) ?: done(emptyList())
 

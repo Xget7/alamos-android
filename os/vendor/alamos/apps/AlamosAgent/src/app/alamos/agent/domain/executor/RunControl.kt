@@ -134,7 +134,7 @@ internal class RunControl(
 
                 override fun onStepFrame(frame: StepFrame) {
                     main.execute {
-                        if (!ended && generation == thisSession) progress = progress.withFrame(frame)
+                        if (!ended && generation == thisSession) onFrame(frame)
                     }
                 }
             }
@@ -206,6 +206,11 @@ internal class RunControl(
             } else {
                 finish()
             }
+        }
+
+        private fun onFrame(frame: StepFrame) {
+            progress = progress.withFrame(frame)
+            if (progress.outcome == null) listener.onProgress(progress)
         }
 
         private fun end(outcome: RunOutcome) {

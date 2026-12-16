@@ -68,7 +68,7 @@ internal class RunFeed(
     private val thread = ChatThread()
     private var turn: OpenTurn? = null
     private var accepted: UserRequest? = null
-    private var held: UserRequest? = null
+    private var held: Held? = null
     private var card: Card? = null
     private var notice: Notice? = null
     private var title = ""
@@ -76,6 +76,7 @@ internal class RunFeed(
     private var waiting: (() -> Unit)? = null
     private var chat: String? = null
     private var adopted: String? = null
+    private var navigation = 0
 
     private val turns = agent(
         object : TaskPort {
@@ -86,7 +87,10 @@ internal class RunFeed(
         ::onTurn,
     )
 
-    val running: Boolean get() = turn != null || held != null || runs.running || card?.checking != null
+    val running: Boolean get() = turn != null || held != null || working
+
+    /** The phone does a task, checks its result or waits for the user to accept it. Its chat stays open. */
+    val working: Boolean get() = runs.running || card?.let { it.live || it.checking != null } == true
 
     val state: TaskState? get() = current
 
@@ -154,6 +158,7 @@ internal class RunFeed(
         notice = null
         title = states.requestTitle(request.text)
         turn = OpenTurn(request)
+        navigation++
         render()
         trace?.sent(request.id.key)
         turns.send(request)
@@ -166,9 +171,10 @@ internal class RunFeed(
     fun tasks(done: (List<TaskEntry>) -> Unit) = archive.tasks { saved -> done(saved.mapNotNull(::entryOf)) }
 
     fun open(chatId: String, done: (Boolean) -> Unit) {
+        val asked = ++navigation
         if (chatId == chat && current != null) return done(true)
-        if (running) return done(false)
-        archive.open(chatId) { opened -> done(take(opened)) }
+        if (working) return done(false)
+        archive.open(chatId) { opened -> done(asked == navigation && take(opened)) }
     }
 
     fun openTask(entry: TaskEntry, done: (Boolean) -> Unit) {
@@ -177,19 +183,37 @@ internal class RunFeed(
     }
 
     fun newChat(): Boolean {
-        if (running) return false
+        if (working) return false
+        leaveTurn()
+        turns.cancel()
         forget()
         return true
     }
 
+    /** The user goes to another chat, so the open turn and the message that waits end here as stopped. */
+    private fun leaveTurn() {
+        turn?.let(::stopped)
+        held?.let { stopped(it.request) }
+        turn = null
+        held = null
+        accepted = null
+    }
+
+    /** A turn that reports a task already has its answer, and a task keeps the end of its run. */
+    private fun stopped(open: OpenTurn) {
+        if (!open.reports && card?.request?.id != open.request.id) stopped(open.request)
+    }
+
+    private fun stopped(request: UserRequest) = history.ended(request.id.key, RunOutcome.Stopped, 0)
+
     private fun take(opened: OpenedChat): Boolean {
         val session = opened.session
         val record = opened.task
-        if (running || (session == null && record == null)) return false
+        if (working || (session == null && record == null)) return false
+        leaveTurn()
         runs.discardBrowse()
         val chatId = session?.id ?: ChatLinks.sessionOf(record?.id.orEmpty())
         if (session != null) turns.openSession(chatId) else turns.newSession(ChatLinks.taskOf(chatId))
-        accepted = null
         card = null
         notice = null
         chat = chatId
@@ -300,6 +324,7 @@ internal class RunFeed(
 
     fun stop() {
         runs.discardBrowse()
+        held?.stopped = true
         turns.cancel()
         stopRun(card)
     }
@@ -327,6 +352,7 @@ internal class RunFeed(
     }
 
     private fun forget() {
+        navigation++
         runs.discardBrowse()
         turn = null
         held = null
@@ -343,6 +369,10 @@ internal class RunFeed(
         val end = (event as? TurnEvent.Ended)?.end
         if (end == TurnEnd.TaskRunning) return
         if (end == TurnEnd.Busy) return hold(event.requestId)
+        if (event is TurnEvent.TaskEnded) {
+            thread.taskEnded(event.content)
+            return render()
+        }
         val key = event.requestId
         val known = accepted
         if (turn?.request?.id?.key == key) {
@@ -350,10 +380,12 @@ internal class RunFeed(
         } else if (known?.id?.key != key) {
             return
         } else if (turn == null) {
-            turn = OpenTurn(known)
+            turn = OpenTurn(known, reports = true)
         }
         val open = turn?.takeIf { it.request.id.key == key }
         when (event) {
+            // The report goes above a message that the user sent before this event came.
+            is TurnEvent.Reporting -> if (open == null) thread.hold()
             is TurnEvent.Received -> history.received(key)?.let(thread::received)
             is TurnEvent.Text -> {
                 open?.reads = false
@@ -374,8 +406,10 @@ internal class RunFeed(
                 thread.search(event.activity)
             }
             is TurnEvent.ToolResult -> thread.result(event.result)
+            is TurnEvent.TaskEnded -> Unit
             is TurnEvent.Ended -> {
                 thread.end(stopped = event.end == TurnEnd.Stopped, at = clock(), replied = event.end is TurnEnd.Replied)
+                thread.resume()
                 trace?.ended(key, event.end)
                 if (open != null) finish(open, event.end)
             }
@@ -385,8 +419,9 @@ internal class RunFeed(
 
     private fun hold(key: String) {
         val open = turn?.takeIf { it.request.id.key == key } ?: return
-        held = open.request
+        held = Held(open.request)
         turn = null
+        thread.hold()
         render()
     }
 
@@ -405,13 +440,18 @@ internal class RunFeed(
             TurnEnd.Unsaved -> notice = Notice.Refused(RunText.HISTORY_UNSAVED)
             TurnEnd.Stopped -> {
                 notice = Notice.Stopped
-                if (!owns) history.ended(key, RunOutcome.Stopped, 0)
+                stopped(open)
             }
             TurnEnd.Busy, TurnEnd.TaskRunning -> Unit
         }
         val next = held ?: return
         held = null
-        send(next)
+        if (next.stopped) {
+            stopped(next.request)
+            thread.end(stopped = true, at = clock())
+        } else {
+            send(next.request)
+        }
     }
 
     private fun startTask(task: AgentTask, started: () -> Unit, ended: (TaskEnd) -> Unit): Planning? {
@@ -566,7 +606,8 @@ internal class RunFeed(
         val pending = notice
         val state = when {
             shown != null -> cardState(shown, messages)
-            open != null -> states.planning(title, messages, reads = open.reads, writing = thread.streaming)
+            open != null || held != null ->
+                states.planning(title, messages, reads = open?.reads == true, writing = thread.streaming)
             pending != null -> noticeState(pending, messages)
             messages.isEmpty() -> return
             else -> states.chat(messages)
@@ -590,12 +631,16 @@ internal class RunFeed(
         }
         if (shown.end == null) return state
         val open = turn
-        if (shown.live) return state.copy(acceptsTextReply = open == null || open.request.id == shown.request?.id)
-        if (open == null && !shown.closed) return state
+        if (shown.live) {
+            return state.copy(acceptsTextReply = held == null && (open == null || open.request.id == shown.request?.id))
+        }
+        val answering = open != null || held != null
+        if (!answering && !shown.closed) return state
         return state.copy(
             result = state.result.takeIf { it is RideResult },
             step = "",
-            acceptsTextReply = open == null,
+            acceptsTextReply = !answering,
+            answering = answering,
         )
     }
 
@@ -655,8 +700,14 @@ internal class RunFeed(
             RunProgress(turn.reached, null)
     }
 
-    private class OpenTurn(val request: UserRequest) {
+    /** [reports] is true when the request has its answer and Alamos now reports the end of its task. */
+    private class OpenTurn(val request: UserRequest, val reports: Boolean = false) {
         var reads = false
+    }
+
+    /** A message that the loop did not take yet. It goes again when the open turn ends, and Stop stops it too. */
+    private class Held(val request: UserRequest) {
+        var stopped = false
     }
 
     private inner class Card(

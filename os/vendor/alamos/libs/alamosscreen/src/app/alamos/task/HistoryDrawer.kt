@@ -32,8 +32,15 @@ internal class HistoryDrawer(context: Context) : FrameLayout(context) {
     private val search = EditText(context)
     private var entries = emptyList<ChatEntry>()
     private var populated = false
-    private var locked = false
     private var searching = false
+    var locked = false
+        set(value) {
+            if (field == value) return
+            field = value
+            create.isEnabled = !value
+            create.alpha = if (value) 0.5f else 1f
+            if (populated) populate()
+        }
 
     init {
         isFocusableInTouchMode = true
@@ -113,13 +120,10 @@ internal class HistoryDrawer(context: Context) : FrameLayout(context) {
         action(row, name, callback)
         list.addView(row, LinearLayout.LayoutParams(-1, dp(56)))
     }
-    fun update(entries: List<ChatEntry>, locked: Boolean) {
-        if (populated && entries == this.entries && locked == this.locked) return
+    fun update(entries: List<ChatEntry>) {
+        if (populated && entries == this.entries) return
         populated = true
         this.entries = entries
-        this.locked = locked
-        create.isEnabled = !locked
-        create.alpha = if (locked) 0.5f else 1f
         populate()
     }
     private fun populate() {

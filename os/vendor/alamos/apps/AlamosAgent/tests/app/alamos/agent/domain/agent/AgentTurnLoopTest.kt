@@ -668,7 +668,7 @@ class AgentTurnLoopTest {
     }
 
     @Test
-    fun `a session does not open while a turn is open`() {
+    fun `a session that opens during a turn stops the turn first`() {
         send(request(1))
         reply(0, "Hi.")
         val first = link.bodies[0]["sessionId"] as String
@@ -677,10 +677,70 @@ class AgentTurnLoopTest {
 
         loop.openSession(first)
         owner.drain()
+        assertEquals(TurnEvent.Ended("CHAT:r2", TurnEnd.Stopped), ends().last())
         reply(1, "Yes.")
         send(request(3))
 
-        assertEquals("ses_other", link.bodies[2]["sessionId"])
+        assertEquals(first, link.bodies[2]["sessionId"])
+        assertEquals(AgentMessage.User("message 1"), link.messages(2).first())
+        assertEquals(AgentMessage.User("message 3"), link.messages(2).last())
+    }
+
+    @Test
+    fun `a message for the next session waits until the tools of the old turn stop`() {
+        send(request(1))
+        reply(0, "Hi.")
+        val first = link.bodies[0]["sessionId"] as String
+        loop.newSession("other")
+        send(request(2))
+        toolRound(1, start)
+
+        loop.openSession(first)
+        send(request(3))
+        send(request(4))
+        assertEquals(2, link.bodies.size)
+        assertEquals(TurnEvent.Ended("CHAT:r4", TurnEnd.Busy), ends().last())
+
+        answer("call_t", ToolResults.task(TaskResultStatus.STOPPED))
+        assertEquals(TurnEvent.Ended("CHAT:r2", TurnEnd.Stopped), ends().last())
+        assertEquals(first, link.bodies[2]["sessionId"])
+        assertEquals(AgentMessage.User("message 3"), link.messages(2).last())
+    }
+
+    @Test
+    fun `cancel also stops the message that waits for the next session`() {
+        send(request(1))
+        toolRound(0, start)
+        loop.newSession("other")
+        send(request(2))
+
+        loop.cancel()
+        owner.drain()
+        assertEquals(TurnEvent.Ended("CHAT:r2", TurnEnd.Stopped), ends().last())
+        answer("call_t", ToolResults.task(TaskResultStatus.STOPPED))
+        assertEquals(1, link.bodies.size)
+
+        send(request(3))
+        assertEquals("ses_other", link.bodies[1]["sessionId"])
+        assertEquals(listOf<AgentMessage>(AgentMessage.User("message 3")), link.messages(1))
+    }
+
+    @Test
+    fun `the last of the sessions that the user opens during a turn is the one that opens`() {
+        send(request(1))
+        reply(0, "Hi.")
+        val first = link.bodies[0]["sessionId"] as String
+        loop.newSession("other")
+        send(request(2))
+        toolRound(1, start)
+
+        loop.openSession(first)
+        loop.newSession("newest")
+        owner.drain()
+        answer("call_t", ToolResults.task(TaskResultStatus.STOPPED))
+        send(request(3))
+
+        assertEquals("ses_newest", link.bodies[2]["sessionId"])
     }
 
     @Test
