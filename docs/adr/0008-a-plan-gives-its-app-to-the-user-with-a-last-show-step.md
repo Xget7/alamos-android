@@ -24,6 +24,7 @@ The parts of the decision:
    The system moves each app of that hidden screen to the top of the main screen and closes the session of that hidden screen.
 4. The run ends done after `show`, and the user has the app at once.
    The phone then asks for a result check with the last screen that the run read before the hand over.
+   When the last action belongs to the user, the check confirms the prepared state, and its summary says what the user still has to do.
    A plan of only `open` and `show` steps gets no check, because the phone proves itself that the app is open.
 5. The runner sends one event when the apps moved.
    The task state of that run says that the task is on the main screen, and the Alamos screen closes one time, as it does for a function that shows its app.

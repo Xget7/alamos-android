@@ -39,4 +39,5 @@ The owner asked for this on 2026-12-04, after a demo in which the agent could no
 - A drag that needs a long press before the move is not possible, because the session swipe has no hold.
 - Enter is `irreversible`, because it can send a message or a search; a plan that holds it needs Allow All.
 - A drag gets the class of both of its labels, so a drag onto `Delete` or onto a label that orders or pays needs Allow All.
-- The failure screen goes to the cloud planner, in the same way as the screen of the final check.
+- The failure screen goes to the cloud planner with cut labels, because the planner copies them into a plan and the phone matches the cut form.
+  The result check gets whole labels, because it reads them as evidence: a cut name does not prove the subject of a request.

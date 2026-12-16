@@ -22,7 +22,10 @@ The repair works in this order:
    When its goal is not the goal of the failed step, the executor runs the failed step again after it.
 6. A rejected answer goes back to Qwen with the errors of the check, and the phone did not run it.
 7. An escalation, a rejection after the last try, or no answer ends the run.
-   The task result then carries the escalation: its kind, its cause and the tried repairs.
+   When only the last work of the plan failed, the result check then reads the screen, because the goal of that step can have a wrong label.
+   The check judges the screen and not the failure text, and a result that it finds makes the task `confirmed`.
+   A plan with `each_match` or with a step that cannot be undone keeps its failure.
+   In all other cases, the task result carries the escalation: its kind, its cause and the tried repairs.
    Claude reads it and writes a corrected plan or asks the user.
 8. The escalation stays visible on each entry path, also on a plan run that `LaneProbe` starts:
    - the journal gets an `escalated` row with the kind, the cause and the count of tried repairs, after the result row of the step;
@@ -37,6 +40,7 @@ The phone check stays the only gate: a repair step cannot do more than a planned
 An escalation with a cause and the tried steps gives Claude evidence in place of a blind second plan.
 
 The owner asked for this on 2026-12-04.
+The result check in step 7 came on 2026-12-16, after two searches ended as failed with their results on the screen.
 
 ## Limits of a repair
 
@@ -72,6 +76,8 @@ The owner asked for this on 2026-12-04.
 - **App recipes in the prompt.** Rejected: a recipe works for one app version only, and the eval would measure the recipe and not the agent.
   The fixed instructions teach kinds of controls and name no app, no package and no app label; a test proves that no task, label or value of an eval case is in them.
 - **A tool list for each verb.** Rejected: the strict answer schema with a verb guide gave more correct answers in the first eval.
+- **A failed last step always fails the task.**
+  Rejected on 2026-12-16: Claude names the goal before it sees the app, so a wrong name would fail a task that did its work, and a second plan would do the same work again.
 - **A repair without the phone check.** Rejected: the phone check is the only place that knows the screen, the class rule and the ceiling.
 
 ## Consequences
