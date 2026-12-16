@@ -38,7 +38,7 @@ internal class ServiceResultCheck(
             if (screen == null || screen.app !in plan.apps) {
                 return@execute finish(CheckResult.Unchecked(messages.text(ServiceMessage.FINAL_SCREEN_MISSING)))
             }
-            val snapshot = ScreenBlock.of(screen).text
+            val snapshot = ScreenBlock.whole(screen).text.takeIf { it.length <= MAX_SCREEN } ?: ScreenBlock.of(screen).text
             if (snapshot.length > MAX_SCREEN) {
                 return@execute finish(CheckResult.Unchecked(messages.text(ServiceMessage.FINAL_SCREEN_TOO_LARGE)))
             }

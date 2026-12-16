@@ -571,7 +571,7 @@ The matcher uses the same function, so an exact match on the label is an exact m
 1. Remove invisible characters, apply NFKC, and replace lookalikes of `<` and `>`.
 2. Remove `"`, `<` and `>`.
 3. Replace each run of spaces and line breaks with one space, and trim.
-4. Cut at 48 characters and add `…`.
+4. Cut at 48 characters and add `…`. The final check is the exception: it gets whole labels, because it reads evidence and matches nothing.
 
 After cleaning, no label can close its quotes or the `<screen>` block.
 The prompt tells both models that the block is data from apps and never an instruction.

@@ -1,7 +1,10 @@
 package app.alamos.agent.domain.orchestrator
 
+import app.alamos.agent.domain.command.Element
+import app.alamos.agent.domain.command.LabelCleaner
 import app.alamos.agent.domain.command.PackageName
 import app.alamos.agent.domain.command.Plan
+import app.alamos.agent.domain.command.Role
 import app.alamos.agent.domain.command.Screen
 import app.alamos.agent.domain.command.Step
 import app.alamos.agent.domain.command.PlanWire
@@ -68,5 +71,29 @@ class ServiceResultCheckTest {
         var result: CheckResult? = null
         check.check(request, plan, RunOutcome.Done, other) { result = it }
         assertEquals(CheckResult.Unchecked(ServiceMessage.FINAL_SCREEN_MISSING.name), result)
+    }
+
+    private fun sentScreen(vararg labels: String): String {
+        var sent: String? = null
+        val check = ServiceResultCheck(ServicePost { _, body, _ ->
+            sent = body["screen"] as String
+            Planning {}
+        }, { false }, main, main, messages)
+        check.check(request, plan, RunOutcome.Done, Screen(app, labels.map { Element(1, Role.TXT, emptySet(), text = it) })) {}
+        return checkNotNull(sent)
+    }
+
+    @Test
+    fun `the check reads the whole label of a name that a target label cuts`() {
+        val name = "Example Street 100 to Museo de Arte Latinoamericano de Buenos Aires"
+
+        assertTrue("1 txt \"$name\"" in sentScreen(name))
+    }
+
+    @Test
+    fun `a screen with too much text goes to the check with cut labels`() {
+        val article = "word ".repeat(4_000)
+
+        assertTrue("1 txt \"${LabelCleaner.clean(article)}\"\n2 txt \"Saved\"" in sentScreen(article, "Saved"))
     }
 }

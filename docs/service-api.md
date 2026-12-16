@@ -275,7 +275,7 @@ A `confirmed` answer then makes the result of `start_task` `confirmed`, and the 
 | `request` | The user request. |
 | `plan` | The plan that ran, in the wire form. |
 | `run` | `outcome` (`done`, `stopped`, `needs_confirmation` or `failed`), and an optional `step` and `reason`. |
-| `screen` | The screen block of the final screen. |
+| `screen` | The screen block of the final screen, with whole labels. If it is longer than 16,000 characters, the labels are cut. |
 
 The answer has `requestId`, `status`, `confirmed` and `summary`.
 `status` is `confirmed`, `not_confirmed` or `unchecked`.
