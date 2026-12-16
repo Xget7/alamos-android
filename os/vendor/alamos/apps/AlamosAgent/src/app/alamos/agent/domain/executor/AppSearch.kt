@@ -24,11 +24,12 @@ internal class AppSearch(val query: String) {
         val labels = screen.listed
         return labels.any { it.fullLabel.equals(query, true) || it.childLabels.any { label -> label.equals(query, true) } } &&
             labels.any { Flag.SCROLL in it.flags } &&
-            labels.any { Flag.TAP in it.flags && it.fullLabel?.lowercase() in resultControls }
+            labels.any { Flag.TAP in it.flags && it.fullLabel?.let(resultControl::matches) == true }
     }
 
     companion object {
-        private val resultControls = setOf("filters", "filter", "sort", "sort by", "filtros", "filtrar", "ordenar", "ordenar por")
+        /** An app can count its active filters in the label, such as "Filtros (2)". */
+        private val resultControl = Regex("^(filters?|sort( by)?|filtros|filtrar|ordenar( por)?)( \\(\\d+\\))?$", RegexOption.IGNORE_CASE)
         private val hint = Regex("^(search|buscar|buscá)( (in|en) .+)?$", RegexOption.IGNORE_CASE)
         fun searchHint(text: String?) = text != null && hint.matches(text)
     }

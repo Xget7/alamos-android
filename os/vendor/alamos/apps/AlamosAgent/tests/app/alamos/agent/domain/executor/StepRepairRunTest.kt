@@ -937,6 +937,30 @@ class StepRepairRunTest {
     }
 
     @Test
+    fun `a result control that counts its active filters proves the search`() {
+        for (control in listOf("Filtros (2)", "Filtrar (1)", "Filters (12)", "Sort by (1)")) {
+            val screen = FakeScreen(screenOf(item(1, "Buscar")))
+            val field = Element(2, Role.EDIT, setOf(Flag.FOCUSED), hint = "Buscar en Mercado Libre")
+            screen.onAction = { action -> when (action) {
+                "tap 1" -> screen.change(screenOf(field))
+                "type 2 dress shoes" -> screen.change(screenOf(field.copy(text = "dress shoes")))
+                "search" -> screen.change(screenOf(item(4, "dress shoes"), item(5, control), item(6, "List").copy(flags = setOf(Flag.SCROLL))))
+            } }
+            run(screen, searchPlan())
+            assertEquals(RunOutcome.Done, events.outcome, control)
+        }
+    }
+
+    @Test
+    fun `a row that only starts with a filter word proves no search`() {
+        val screen = FakeScreen(screenOf(item(1, "dress shoes"), item(2, "Filters for water"), item(3, "Filtros (2) de aire"),
+            item(4, "List").copy(flags = setOf(Flag.SCROLL))))
+        run(screen, searchPlan(), repairer = null)
+        expire()
+        assertIs<RunOutcome.Failed>(events.outcome)
+    }
+
+    @Test
     fun `suggestions and unrelated filters never prove submission or cause a second submit`() {
         val field = Element(2, Role.EDIT, setOf(Flag.FOCUSED), text = "dress shoes", hint = "Search")
         val screen = FakeScreen(screenOf(field, item(3, "dress shoes"), item(4, "Filters"), item(5, "List").copy(flags = setOf(Flag.SCROLL))))
