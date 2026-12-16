@@ -104,6 +104,12 @@ internal class PlanRunner(
         }
     }
 
+    /** Gives the app of a run that ended to the user. The plan ends with `show`, and the run did not get to it. */
+    fun handOver(plan: Plan, done: (Boolean) -> Unit) {
+        val screen = plan.graph.nodes.last().screen ?: return done(false)
+        screens.screen(screen).show { done(it == ActionResult.DONE) }
+    }
+
     private enum class Phase { CHECKING, ACTING, WAITING, REPAIRING }
 
     private enum class Attempt { PLANNED, REPAIR, RETRY, OPEN_ROW, EXPLORE, GO_BACK }
@@ -424,6 +430,7 @@ internal class PlanRunner(
         private inner class Lane(name: ScreenName, val screen: HiddenScreen) {
             var active: ActiveStep? = null
             var pendingRead: Any? = null
+            var seen: Screen? = null
             private val changeQueued = AtomicBoolean()
             private var watch: Watch? = null
             private val trace = traceLine?.let {
@@ -610,6 +617,7 @@ internal class PlanRunner(
                     trace?.finish(readAttempt, if (result == null) TraceText.EMPTY else TraceText.OBSERVED)
                     if (lane.pendingRead !== request) return@post
                     lane.pendingRead = null
+                    if (result != null && !result.empty) lane.seen = result
                     if (acceptEvidence()) {
                         metrics.finishRead(start)
                         handle(result)
@@ -1272,7 +1280,7 @@ internal class PlanRunner(
                 screen.show { result -> post {
                     if (!isActive) return@post
                     if (result != ActionResult.DONE) return@post fail(FailureReason.ACTION_FAILED)
-                    listener.onEvent(RunEvent.Shown(index))
+                    listener.onEvent(RunEvent.Shown(index, lane?.seen))
                     succeed(StepResult.Done)
                 } }
             }
@@ -1658,7 +1666,7 @@ internal class PlanRunner(
             private fun fail(reason: FailureReason) {
                 if (peeks(index) && attempt == Attempt.REPAIR) {
                     close(StepResult.Failed(reason))
-                    return if (reason in REPAIRABLE) replace(this, ActiveStep(index, Step.Peek, lane, Attempt.EXPLORE)) else back()
+                    return if (reason.leavesApp) replace(this, ActiveStep(index, Step.Peek, lane, Attempt.EXPLORE)) else back()
                 }
                 if (peeks(index) && attempt == Attempt.GO_BACK) {
                     val pressed = row == Row.BEFORE
@@ -1717,7 +1725,7 @@ internal class PlanRunner(
 
             private fun askRepair(reason: FailureReason): Boolean {
                 val repairer = stepRepair ?: return false
-                if (reason !in REPAIRABLE || !repairable(index) || (cannotUndo() && !pendingTap(reason))) return false
+                if (!reason.leavesApp || !repairable(index) || (cannotUndo() && !pendingTap(reason))) return false
                 val goal = userGoal?.takeIf { it.isNotBlank() && it.length <= ExecutorGoal.MAX_CHARS } ?: return false
                 val app = laneApps[index] ?: return false
                 stopWork()
@@ -1928,8 +1936,5 @@ internal class PlanRunner(
 
     private companion object {
         val PEEK_MOVES = setOf(Attempt.OPEN_ROW, Attempt.REPAIR)
-        val REPAIRABLE = setOf(
-            FailureReason.NOT_FOUND, FailureReason.SEVERAL_FOUND, FailureReason.ACTION_FAILED, FailureReason.TIMEOUT, FailureReason.DELEGATED,
-        )
     }
 }

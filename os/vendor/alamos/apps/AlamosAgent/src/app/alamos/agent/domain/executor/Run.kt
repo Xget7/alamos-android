@@ -1,5 +1,6 @@
 package app.alamos.agent.domain.executor
 
+import app.alamos.agent.domain.command.Screen
 import app.alamos.agent.domain.command.Step
 import app.alamos.agent.domain.function.FunctionOutcome
 
@@ -21,7 +22,14 @@ internal enum class FailureReason {
     EFFECT_UNKNOWN,
     DELEGATED,
     SIGN_IN_NEEDED,
-    SYSTEM_REQUEST,
+    SYSTEM_REQUEST;
+
+    /** The app still works after this failure. Only the step did not find its way, so a repair or a check can follow. */
+    val leavesApp: Boolean
+        get() = when (this) {
+            NOT_FOUND, SEVERAL_FOUND, ACTION_FAILED, TIMEOUT, DELEGATED -> true
+            else -> false
+        }
 }
 
 internal sealed interface StepResult {
@@ -63,7 +71,8 @@ internal sealed interface RunEvent {
 
     data class Called(val index: Int, val outcome: FunctionOutcome) : RunEvent
 
-    data class Shown(val index: Int) : RunEvent
+    /** The user has the app. [screen] is the last one that the run read before that, because the app has no hidden screen now. */
+    data class Shown(val index: Int, val screen: Screen? = null) : RunEvent
 
     data class Previewed(val index: Int, val preview: Preview) : RunEvent
 

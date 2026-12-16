@@ -845,7 +845,7 @@ class RunFeedTest {
     }
 
     @Test
-    fun `a run that ends with show gives the app to the user, with no final read and no final check`() {
+    fun `a run that only opens an app for the user has no final read and no final check`() {
         var checks = 0
         val checker = ResultCheck { _, _, _, _, _ ->
             checks++

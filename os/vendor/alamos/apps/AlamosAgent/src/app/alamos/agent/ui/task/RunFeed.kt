@@ -449,17 +449,37 @@ internal class RunFeed(
         if (target == null || target !== card) return
         if (target.asking != null) return decline(target)
         val checking = target.checking
-        if (checking == null) return runs.stop()
+        if (checking == null) {
+            target.stopping = true
+            return runs.stop()
+        }
         checking.cancel()
-        target.checkStopped = true
-        report(target, TaskEnd.Ran(RunOutcome.Done, CheckResult.Unchecked(states.checkStopped())))
+        endUnchecked(target)
         render()
+    }
+
+    /** The user stopped the check, not the run. A run that failed keeps its failure. */
+    private fun endUnchecked(target: Card) {
+        if (target.progress.outcome == RunOutcome.Done) {
+            target.checkStopped = true
+            report(target, TaskEnd.Ran(RunOutcome.Done, CheckResult.Unchecked(states.checkStopped())))
+        } else {
+            report(target, ran(target.progress))
+        }
+    }
+
+    private fun ran(progress: RunProgress, check: CheckResult? = null): TaskEnd.Ran {
+        val outcome = checkNotNull(progress.outcome)
+        return TaskEnd.Ran(
+            outcome, check, progress.finalScreen.takeIf { outcome is RunOutcome.Failed },
+            preview = progress.preview.takeIf { outcome == RunOutcome.Done },
+        )
     }
 
     private fun run(next: Card, runId: String?, consent: TaskConsent = TaskConsent.NONE): Boolean {
         val request = next.request
         val plan = next.plan
-        val check = checker.takeIf { request != null && Step.WaitCode !in plan.steps && plan.screens.isNotEmpty() && !plan.endsOnMainScreen && !plan.previews }
+        val check = checker.takeIf { request != null && Step.WaitCode !in plan.steps && plan.screens.isNotEmpty() && !plan.onlyShowsApps && !plan.previews }
         val key = request?.id?.key
         if (key != null) {
             history.planned(key, PlannedRun(runId ?: key, plan, next.presentation))
@@ -477,23 +497,19 @@ internal class RunFeed(
                         ?: CheckResult.Unchecked("No readable results. The app session ended.")
                     report(next, TaskEnd.Ran(outcome, result))
                 }
-                check != null && request != null && outcome == RunOutcome.Done -> verify(check, next, request, progress)
-                else -> report(
-                    next,
-                    TaskEnd.Ran(
-                        outcome, null, progress.finalScreen.takeIf { outcome is RunOutcome.Failed },
-                        preview = progress.preview.takeIf { outcome == RunOutcome.Done },
-                    ),
-                )
+                check != null && outcome == RunOutcome.Done && next.stopping -> endUnchecked(next)
+                check != null && request != null && !next.stopping && (outcome == RunOutcome.Done || progress.mayShowResult(plan)) ->
+                    verify(check, next, request, progress, outcome)
+                else -> report(next, ran(progress))
             }
             if (card === next) render()
         }
     }
 
-    private fun verify(check: ResultCheck, next: Card, request: UserRequest, progress: RunProgress) {
+    private fun verify(check: ResultCheck, next: Card, request: UserRequest, progress: RunProgress, outcome: RunOutcome) {
         val pending = Checking(next, request.id.key)
         next.checking = pending
-        pending.call = check.check(request, next.plan, RunOutcome.Done, progress.finalScreen) { result ->
+        pending.call = check.check(request, next.plan, outcome, progress.finalScreen) { result ->
             main.execute { pending.answer(result) }
         }
     }
@@ -510,14 +526,35 @@ internal class RunFeed(
         fun cancel() {
             target.checking = null
             call?.cancel()
+            runs.release()
         }
 
         fun answer(result: CheckResult) {
             if (target.checking !== this) return
+            if (target.progress.outcome == RunOutcome.Done) return end(result)
+            if (result is CheckResult.Confirmed) {
+                runs.handOver { given ->
+                    if (target.checking === this) {
+                        val progress = target.progress.confirmed(target.plan, given)
+                        target.progress = progress
+                        history.ended(key, checkNotNull(progress.outcome), progress.reached)
+                        end(result)
+                    }
+                }
+            } else {
+                runs.release()
+                end(result)
+            }
+        }
+
+        /** Only a run that is done keeps the check. A failed run shows its failure, and the planner also reads the check. */
+        private fun end(result: CheckResult) {
             target.checking = null
-            target.check = result
-            history.checked(key, result)
-            report(target, TaskEnd.Ran(RunOutcome.Done, result))
+            if (target.progress.outcome == RunOutcome.Done) {
+                target.check = result
+                history.checked(key, result)
+            }
+            report(target, ran(target.progress, result))
             if (card === target) render()
         }
     }
@@ -633,6 +670,7 @@ internal class RunFeed(
         var check: CheckResult? = null
         var checking: Checking? = null
         var checkStopped = false
+        var stopping = false
         var reported = false
         var closed = false
         var restored = false

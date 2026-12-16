@@ -162,6 +162,8 @@ The phone sends each result as a `tool` message with the same `tool_call_id`:
 | `browser_open`, `browser_follow` | The read result. |
 
 The `start_task` status is `confirmed`, `not_confirmed`, `failed`, `stopped`, `consent_declined`, `rejected` or `running`.
+`evidence` is the summary of the result check.
+A `failed` result can also have it: the step that `step` names failed, and the check did not find the result on the screen.
 The phone cuts `reason`, `evidence` and `screen` to 3000 characters.
 After a `peek` plan, `screen` gives each kept screen under a line `Screen <n> of <count>: <what>`, and it can have up to 6000 characters, the limit of the cloud service.
 
@@ -262,6 +264,9 @@ The answer has `requestId` and `action`.
 ### POST /check
 
 After a run, the phone reads the final screen and asks if it shows the result that the user asked for.
+For a plan that ends with `show`, the screen is the last one that the run read before the user got the app.
+The phone also asks after a run that failed at its last step before `show`, because the goal label of that step can be wrong.
+A `confirmed` answer then makes the result of `start_task` `confirmed`, and the phone does the `show` step.
 
 | Request field | Meaning |
 | --- | --- |

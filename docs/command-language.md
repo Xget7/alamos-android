@@ -371,7 +371,9 @@ Version 10 accepts all version 9 steps and adds the `show` step.
   The checker sets that order; the `after` list that Claude writes can be empty.
 - The screen `S` needs an open app, as for each step that acts on a screen.
 - After `show`, the run ends with the result done.
-  The phone reads no final screen and asks for no result check, because the hidden screen `S` is closed and the user sees the app.
+  The phone reads no screen after it, because the hidden screen `S` is closed and the user sees the app.
+  The result check reads the last screen that the run saw before `show`.
+  A plan of only `open` and `show` steps gets no result check.
 - When the phone cannot move the apps, the step fails with `action_failed`, and the run ends.
   A `show` step gets no repair.
 - The cloud-only verbs stay cloud-only: Qwen never writes `show`.

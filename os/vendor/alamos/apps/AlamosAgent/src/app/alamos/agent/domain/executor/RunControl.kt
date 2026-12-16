@@ -1,7 +1,6 @@
 package app.alamos.agent.domain.executor
 
 import app.alamos.agent.domain.command.Plan
-import app.alamos.agent.domain.command.Screen
 import java.util.UUID
 import java.util.concurrent.Executor
 
@@ -15,6 +14,7 @@ internal class RunControl(
     private val discard: (String) -> Unit = {},
 ) {
     private var active: Run? = null
+    private var kept: Kept? = null
 
     val running: Boolean get() = active != null
 
@@ -27,6 +27,7 @@ internal class RunControl(
         listener: ProgressListener,
     ): Boolean {
         if (active != null) return false
+        release()
         val run = Run(plan, readFinal, runId ?: UUID.randomUUID().toString(), userGoal, consent, listener)
         active = run
         run.open()
@@ -35,9 +36,32 @@ internal class RunControl(
 
     fun discardBrowse() = opener.discardBrowse()
 
+    /**
+     * Gives the app of a failed run to the user, after a check found the result on its screen.
+     * Only a run whose plan ends with `show` keeps its app for this. Any other run answers true at once.
+     */
+    fun handOver(done: (Boolean) -> Unit) {
+        val run = kept ?: return done(true)
+        run.runner.handOver(run.plan) { given ->
+            main.execute {
+                if (kept === run) release()
+                done(given)
+            }
+        }
+    }
+
+    /** Closes the app that a failed run keeps. */
+    fun release() {
+        val run = kept ?: return
+        kept = null
+        run.opening.close()
+    }
+
     fun stop() {
         active?.stop()
     }
+
+    private class Kept(val plan: Plan, val runner: PlanRunner, val opening: AutoCloseable)
 
     private inner class Run(
         private val plan: Plan,
@@ -53,6 +77,7 @@ internal class RunControl(
         private var ended = false
         private var finalRead: Deadline? = null
         private var pausing = false
+        private var stopping = false
         private var generation = 0
         private var reopened = false
 
@@ -85,8 +110,13 @@ internal class RunControl(
 
         fun stop() {
             if (ended) return
+            stopping = true
             val running = planRun
-            if (running == null || finalRead != null || pausing) {
+            if (finalRead != null && plan.browse == null) {
+                // The run ended before the user stopped it, so its own outcome is the true one.
+                discard(runId)
+                finish()
+            } else if (running == null || finalRead != null || pausing) {
                 discard(runId)
                 end(RunOutcome.Stopped)
             } else {
@@ -156,6 +186,8 @@ internal class RunControl(
             progress = progress.after(event)
             if (event !is RunEvent.Ended) {
                 listener.onProgress(progress)
+            } else if (stopping) {
+                finish()
             } else if (event.outcome == RunOutcome.Done && plan.browse != null) {
                 val read = runner.browse(plan) { labels -> main.execute {
                     if (!ended) {
@@ -164,9 +196,12 @@ internal class RunControl(
                     }
                 } }
                 if (ended) read.cancel() else finalRead = read
-            } else if ((event.outcome == RunOutcome.Done && readFinal) || event.outcome is RunOutcome.Failed) {
+            } else if ((event.outcome == RunOutcome.Done && readFinal && !progress.shown) || event.outcome is RunOutcome.Failed) {
                 val failed = (event.outcome as? RunOutcome.Failed)?.index
-                val read = runner.readFinal(plan, failed) { screen -> main.execute { finish(screen) } }
+                val read = runner.readFinal(plan, failed) { screen -> main.execute {
+                    progress = progress.copy(finalScreen = screen)
+                    finish(runner.takeIf { readFinal && plan.endsOnMainScreen && progress.mayShowResult(plan) })
+                } }
                 if (ended) read.cancel() else finalRead = read
             } else {
                 finish()
@@ -178,16 +213,18 @@ internal class RunControl(
             finish()
         }
 
-        private fun finish(screen: Screen? = null) {
+        /** [keeps] is the runner that can still give the app to the user. Without it, the app closes now. */
+        private fun finish(keeps: PlanRunner? = null) {
             if (ended) return
             ended = true
             finalRead?.cancel()
             finalRead = null
-            val retained = progress.observations != null && (opening as? BrowseHandle)?.park() == true
-            if (!retained) opening?.close()
+            val app = opening
+            val retained = progress.observations != null && (app as? BrowseHandle)?.park() == true
+            if (keeps != null && app != null) kept = Kept(plan, keeps, app) else if (!retained) app?.close()
             opening = null
             active = null
-            listener.onProgress(progress.copy(finalScreen = screen))
+            listener.onProgress(progress)
         }
     }
 }

@@ -22,8 +22,9 @@ The parts of the decision:
    The checker refuses a `show` step that has a step after it, and it makes each other step a dependency of `show`.
 3. The phone runs `show` with `ComputerControlSession.handOverApplications()` on the main thread.
    The system moves each app of that hidden screen to the top of the main screen and closes the session of that hidden screen.
-4. The run ends done after `show`.
-   The phone reads no final screen and asks for no result check.
+4. The run ends done after `show`, and the user has the app at once.
+   The phone then asks for a result check with the last screen that the run read before the hand over.
+   A plan of only `open` and `show` steps gets no check, because the phone proves itself that the app is open.
 5. The runner sends one event when the apps moved.
    The task state of that run says that the task is on the main screen, and the Alamos screen closes one time, as it does for a function that shows its app.
    A task that the phone restores from the history has no such event, so it does not close the Alamos screen.
@@ -43,6 +44,8 @@ A step has a place in the step list of the task, so the user sees "Show the app 
 After the hand over, the phone cannot act on those apps, so a rule that makes `show` the last step removes each plan that would act after it.
 
 The owner chose this design on 2026-12-05.
+Part 4 first said that the phone asks for no result check.
+The owner changed it on 2026-12-16, after a run that looked for the fares of a ride ended as `confirmed` on the search page: the goal named the destination, and the list of recent places showed it.
 
 ## Considered options
 
@@ -53,9 +56,10 @@ The owner chose this design on 2026-12-05.
   Those are the parts of a step.
 - **`show` at each position of a plan.**
   Rejected: the session of a hidden screen closes with the hand over, and each later step on that screen would fail.
-- **A result check after `show`.**
-  Rejected: the result is the app in front of the user.
-  A check would read a hidden screen that is closed, and it would cost one planner round.
+- **No result check for a plan that ends with `show`.**
+  Rejected on 2026-12-16: without it, the goal label of the last `reach` step is the only proof, and the planner writes that label before it sees the app.
+  The check needs no closed screen, because the run keeps the screen that it read before the hand over.
+  The user does not wait for it; only the closing line of Alamos does.
 
 ## Consequences
 

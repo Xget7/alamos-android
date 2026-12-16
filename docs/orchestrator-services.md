@@ -217,7 +217,7 @@ sequenceDiagram
     end
     Exec->>Timer: Cancel deadline on step exit
   end
-  opt Run completed successfully
+  opt Run done, or failed at its last work
     Exec->>OS: Read final screen
     Run->>API: POST /check
     API-->>Run: Claude returns the task result

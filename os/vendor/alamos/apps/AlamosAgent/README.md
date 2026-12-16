@@ -81,7 +81,8 @@ The executor runs a checked plan of the command language on the hidden screen, o
    A resumed run gets no repair.
    A `show` step is the last step of a plan and starts after each other step.
    `SessionOpener` runs it on the main thread with `handOverApplications()`, which moves the apps of that hidden screen to the main screen and closes its session.
-   The runner then sends `RunEvent.Shown`, and the run ends done with no final read and no result check.
+   The runner then sends `RunEvent.Shown` with the last screen that it read there, and the run ends done with no final read.
+   The result check reads that screen while the user has the app; a plan of only `open` and `show` steps gets no check.
    The task state of that run says `onMainScreen`, so the Alamos screen closes; a task that `RunFeed` restores from the history does not say it.
    A `show` step that fails gets no repair and ends the run with `action_failed`.
    A `peek` step is the last step of a read-only preview plan.
@@ -94,6 +95,9 @@ The executor runs a checked plan of the command language on the hidden screen, o
    A lost app, an escalation, no answer or the end of the budget fails the step and ends the run, and the task result carries the escalation with its kind, cause and tried repairs.
    The journal writes an `escalated` row, and the task line names the failure, the count of repair steps and why Qwen stopped.
    After a failed run, it reads the screen one more time, and the task result gives that failure screen to the planner.
+   When only the last work of the plan failed (`RunProgress.mayShowResult`), the result check reads that screen first, because the goal label of a `reach` step can be wrong.
+   A confirmed result makes the run done, and `RunControl` then does the `show` step that the run did not get to.
+   Any other answer keeps the failure and closes the app.
    Before it acts, it computes the class again from the whole label of the element that the step hits, and keeps the higher class.
    A target that ends in the cut mark can hit a longer label, so the checker alone cannot know the class.
    For a new chat or voice task, Allow All gives the run the task consent for each irreversible step.
@@ -602,8 +606,8 @@ A request for a plan of version 1 to 4 has neither key.
 from the same frame and asks the verifier for its lines. A cloud verifier gives
 a verdict and no text, so `read_images` needs local OCR. `verifyImage` checks one
 picture area with the same verifier as a shown-text goal.
-After a successful voice or chat run, Android reads the final screen before it
-closes the display. It sends the original request, plan, run outcome, and screen
+After a successful voice or chat run, and after a run that failed at its last work,
+Android reads the final screen before it closes the display. It sends the original request, plan, run outcome, and screen
 to `POST /check` with the same request ID.
 The task shows the check result. Stop cancels a pending check.
 Saved plans run through the executor without a cloud check.

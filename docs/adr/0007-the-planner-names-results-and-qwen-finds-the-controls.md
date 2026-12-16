@@ -28,6 +28,8 @@ The parts of the decision:
    After an answer that reaches only its own goal, the phone checks the `reach` step again and asks for the next step.
 6. The step is complete only when its goal shows on the screen.
    An answer `done` does not end a `reach` step; it goes back to Qwen as a rejected answer.
+   When the last `reach` step of a plan fails, the result check of the run still reads the screen, and a result that it finds there makes the run `confirmed`.
+   No step starts after that check except `show`, and a plan with a step that cannot be undone gets no such check.
 7. The class ceiling of the answers is the class of the `reach` step.
 8. A `reach` step gets at most ten requests, and a run at most twenty.
    Each value is one named constant next to the repair budget of one step.

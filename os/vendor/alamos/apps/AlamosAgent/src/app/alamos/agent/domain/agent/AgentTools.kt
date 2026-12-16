@@ -88,6 +88,11 @@ internal fun ToolResults.ended(end: TaskEnd): String = when (end) {
                 TaskResultStatus.FAILED,
                 step = outcome.index + 1,
                 reason = RunWire.reason(outcome.reason),
+                evidence = when (val check = end.check) {
+                    is CheckResult.Confirmed -> check.summary
+                    is CheckResult.NotConfirmed -> check.summary
+                    is CheckResult.Unchecked, CheckResult.Locked, null -> null
+                },
                 screen = end.screen?.let { ScreenBlock.of(it).text },
                 escalation = outcome.escalation,
                 calls = end.calls,

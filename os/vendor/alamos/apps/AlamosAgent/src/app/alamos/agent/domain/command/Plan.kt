@@ -261,6 +261,9 @@ internal data class Plan(
 
     val endsOnMainScreen: Boolean get() = steps.last() == Step.Show
 
+    /** The plan only puts apps in front of the user. The phone proves that itself, so no check can add to it. */
+    val onlyShowsApps: Boolean get() = endsOnMainScreen && steps.all { it is Step.Open || it == Step.Show }
+
     val previews: Boolean get() = steps.last() == Step.Peek
 
     val canRecoverTransfer: Boolean
