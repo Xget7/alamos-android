@@ -583,6 +583,54 @@ class TurnDisplayTest {
     }
 
     @Test
+    fun `typed words that the chat refuses go back to an empty chat, and the user can send them again`() {
+        val typed = mutableListOf<String>()
+        val display = display()
+        display.onType = {}
+        display.onTyped = { typed += it }
+        display.type()
+        display.typed("set a timer")
+        display.returned("set a timer")
+        assertEquals(TurnDisplay.State(0, TurnDisplay.Phase.TYPING, "", draft = "set a timer"), display.state)
+        assertEquals("set a timer", display.takeDraft())
+        display.typed("set a timer")
+        assertEquals(listOf("set a timer", "set a timer"), typed)
+    }
+
+    @Test
+    fun `spoken words that the chat refuses go back to the typing`() {
+        val display = display()
+        display.listening(1)
+        display.finished(1, "new chat, set a timer")
+        display.returned("set a timer")
+        assertEquals(TurnDisplay.State(1, TurnDisplay.Phase.TYPING, "", draft = "set a timer"), display.state)
+    }
+
+    @Test
+    fun `refused words wait for the chat to open and do not end a recording`() {
+        val display = display()
+        display.returned("set a timer")
+        assertEquals(TurnDisplay.Phase.IDLE, display.state.phase)
+        display.compose()
+        assertEquals(TurnDisplay.State(0, TurnDisplay.Phase.TYPING, "", draft = "set a timer"), display.state)
+        display.listening(2)
+        display.returned("call Peter")
+        assertEquals(TurnDisplay.State(2, TurnDisplay.Phase.LISTENING, "", composing = true, draft = "call Peter"), display.state)
+    }
+
+    @Test
+    fun `refused words of the floating input leave its capture as ended`() {
+        val request = VoiceTouch(VoiceTouch.Mode.COMMAND)
+        val display = display()
+        display.onTalk = {}
+        display.startFloating(request)
+        display.attachFloating(request, 5L)
+        display.finished(5L, "open settings")
+        display.returned("open settings")
+        assertEquals(TurnDisplay.State(5, TurnDisplay.Phase.IDLE, "", draft = "open settings", touch = request), display.state)
+    }
+
+    @Test
     fun `a draft over a task leaves the display idle`() {
         val display = display()
         display.listening(1)

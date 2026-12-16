@@ -54,7 +54,7 @@ class AlamosVoiceInteractionService : VoiceInteractionService() {
 
     private val main = Handler(Looper.getMainLooper())
     private val lockScreen by lazy { KeyguardLockScreen(this) }
-    private val requests = RunRequests(this)
+    private val requests = RunRequests(this) { TurnDisplay.returned(it.text) }
     private val recovery = MicrophoneRecovery()
     private var audio: AudioManager? = null
     private var stoppedSession = AudioManager.AUDIO_SESSION_ID_GENERATE

@@ -163,7 +163,7 @@ internal object TurnDisplay {
     }
 
     fun compose() {
-        if (!inTurn) show(State(0, Phase.TYPING, ""))
+        if (!inTurn) show(State(0, Phase.TYPING, "", draft = state.draft))
     }
 
     fun typed(text: String) {
@@ -178,6 +178,16 @@ internal object TurnDisplay {
         if (inTurn || reply.isEmpty()) return
         if (state.notice != null) show(state.copy(notice = null))
         onReply?.invoke(reply, taskId)
+    }
+
+    /** The chat did not take these words, so they go back to the text field. */
+    fun returned(text: String) {
+        val next = when {
+            state.phase != Phase.TYPING && state.phase != Phase.DONE -> state
+            state.touch != null -> state.copy(phase = Phase.IDLE, transcript = "")
+            else -> state.copy(phase = Phase.TYPING, transcript = "")
+        }
+        show(next.copy(draft = text))
     }
 
     fun stop(turnId: Long) {

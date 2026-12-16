@@ -295,6 +295,7 @@ The service makes a `UserRequest` with source `VOICE`. The intent `WAKE` continu
 Start a request with “In a new chat, …” to select `NEW` and omit prior context. `RunRequests` gives the request to `RunBinder.ask()`.
 A typed reply in the Alamos screen takes the intent `CONTINUE` and the task ID that the screen showed, so it reaches the task that asked the question.
 `RunRequests` binds `RunService` for the request only; `ask()` starts the service, so the service stays after the unbind.
+When `ask()` refuses the request, `TurnDisplay.returned()` puts its words back in the text input, so the user can send them again.
 The session then shows the Alamos screen with the request.
 On a debug build, a turn with no audio takes the same path:
 
