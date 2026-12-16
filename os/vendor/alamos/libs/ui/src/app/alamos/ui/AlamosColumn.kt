@@ -8,7 +8,7 @@ import app.alamos.ui.tokens.Motion
 import kotlin.math.max
 
 class AlamosColumn(context: Context) : LinearLayout(context) {
-    private val tops = HashMap<View, Int>()
+    private val spans = HashMap<View, ColumnSpan>()
     private val leaving = HashSet<View>()
 
     init {
@@ -16,7 +16,7 @@ class AlamosColumn(context: Context) : LinearLayout(context) {
     }
 
     fun leave(child: View) {
-        tops.remove(child)
+        spans.remove(child)
         if (!motionEnabled() || !child.isShown) return removeView(child)
         child.animate().cancel()
         overlay.add(child)
@@ -39,20 +39,22 @@ class AlamosColumn(context: Context) : LinearLayout(context) {
         super.onLayout(changed, l, t, r, b)
         val slides = motionEnabled()
         val shift = if (slides) clampOf(b - t) else 0
+        val motion = ColumnMotion(shift)
         var showing = 0
         for (i in 0 until childCount) {
             val child = getChildAt(i)
             if (child.visibility == GONE) {
-                tops.remove(child)
+                spans.remove(child)
                 continue
             }
             showing++
-            val old = tops.put(child, child.top)
+            val span = ColumnSpan(child.top, child.height)
+            val old = spans.put(child, span)
             if (old == null || !slides) continue
-            slide(child, old - child.top - shift)
+            slide(child, motion.slide(from = old, to = span))
         }
         if (shift != 0) for (ghost in leaving) slide(ghost, -shift)
-        if (tops.size > showing) tops.keys.retainAll { it.parent === this && it.visibility != GONE }
+        if (spans.size > showing) spans.keys.retainAll { it.parent === this && it.visibility != GONE }
     }
 
     private fun slide(view: View, by: Int) {

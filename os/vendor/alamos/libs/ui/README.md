@@ -187,6 +187,9 @@ It rests after about 1.5 times its duration, when less than 0.1% of the distance
   Only a new view enters: a changed or scrolled view does not enter again.
 - `AlamosColumn.leave(child)` moves a removed view to the overlay of the column and fades it out with `Motion.fade`.
   `AlamosColumn` moves the views below it up to their new place with `Motion.medium`.
+  The views below a new view move down in the same way.
+  The views below a view that grows move with its end at once, because a slide would draw them over its text.
+  `ColumnMotion.kt` holds this rule, and its tests check it.
   When the column is in a `ScrollView` at its end and gets shorter, the `ScrollView` scrolls back.
   The column then moves the views above and the leaving views down from their old place on the screen, so no view jumps.
 - `FrameLoop` calls its view on each frame while the view is attached and visible and the view wants frames.
@@ -266,6 +269,7 @@ root.addView(composer)                      // above the backdrop, not inside it
 `VoiceBars` and its logic are in the package `app.alamos.ui.voice`.
 
 `StepRow.show(state, text, stateLabel, count, wraps)` changes the text with a fade.
+The mark changes with the text, so a mark does not show next to the text of another state.
 The text is white while the task runs, and secondary after.
 The count is secondary text at the end of the row, in tabular figures; the text shrinks before the count.
 With `wraps` false the text stays on one line and ends with an ellipsis; with `wraps` true it shows in full on more lines, and the mark stays on the first line.

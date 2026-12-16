@@ -31,6 +31,8 @@ class StepRow(context: Context) : LinearLayout(context) {
     private var shown: CharSequence = ""
     private var shownCount: CharSequence = ""
     private var shownWraps = false
+    private var shownState = StepState.STOPPED
+    private var changing = false
     private var opened: Boolean? = null
 
     init {
@@ -85,12 +87,14 @@ class StepRow(context: Context) : LinearLayout(context) {
         wraps: Boolean = false,
     ) {
         val counted = count ?: ""
-        mark.state = state
-        label.setTextColor(if (state == StepState.RUNNING) AssistantColors.INK else AssistantColors.RECEIPT)
+        shownState = state
         contentDescription = if (counted.isEmpty()) text else "$text, $counted"
         stateDescription = stateLabel
         val same = text.toString() == shown.toString() && counted.toString() == shownCount.toString()
-        if (same && wraps == shownWraps) return
+        if (same && wraps == shownWraps) {
+            if (!changing) writeState()
+            return
+        }
         shown = text
         shownCount = counted
         shownWraps = wraps
@@ -102,6 +106,7 @@ class StepRow(context: Context) : LinearLayout(context) {
             write()
             return
         }
+        changing = true
         this.count.animate().alpha(0f).spring(Motion.fade)
         label.animate().alpha(0f).spring(Motion.fade).setUpdateListener {
             if (label.alpha > Motion.FADED) return@setUpdateListener
@@ -111,7 +116,10 @@ class StepRow(context: Context) : LinearLayout(context) {
         }
     }
 
+    /** The mark and the text change together, so a mark never stands next to the text of another state. */
     private fun write() {
+        changing = false
+        writeState()
         label.text = shown
         label.maxLines = if (shownWraps) Int.MAX_VALUE else 1
         label.ellipsize = if (shownWraps) null else TextUtils.TruncateAt.END
@@ -123,6 +131,11 @@ class StepRow(context: Context) : LinearLayout(context) {
         val inset = if (shownWraps) wrapInset else 0
         setPadding(0, inset, 0, inset)
         requestLayout()
+    }
+
+    private fun writeState() {
+        mark.state = shownState
+        label.setTextColor(if (shownState == StepState.RUNNING) AssistantColors.INK else AssistantColors.RECEIPT)
     }
 
     override fun onSetAlpha(alpha: Int): Boolean {

@@ -21,7 +21,7 @@ if grep -rnE '^import (android|app\.alamos\.keyboard\.ui)' "$keys/src/app/alamos
   echo "The keyboard domain must not depend on Android or on the keyboard views" >&2
   exit 1
 fi
-compile -classpath "$tests" -d "$out/rules" "$ui/src/app/alamos/ui/tokens" "$ui/src/app/alamos/ui/voice/VoiceLevels.kt" "$ui/src/app/alamos/ui/voice/VoiceClock.kt" "$ui/tests" \
+compile -classpath "$tests" -d "$out/rules" "$ui/src/app/alamos/ui/tokens" "$ui/src/app/alamos/ui/voice/VoiceLevels.kt" "$ui/src/app/alamos/ui/voice/VoiceClock.kt" "$ui/src/app/alamos/ui/ColumnMotion.kt" "$ui/tests" \
   "$task/src/app/alamos/task/TaskState.kt" "$task/src/app/alamos/task/ThreadItems.kt" "$task/src/app/alamos/task/AnswerBlocks.kt" "$task/src/app/alamos/task/AlamosVoice.kt" "$task/src/app/alamos/task/HearRowMotion.kt" "$task/src/app/alamos/task/Greeting.kt" "$task/src/app/alamos/task/LevelTrail.kt" "$task/src/app/alamos/task/EndFollow.kt" "$task/tests" "$bar/src/app/alamos/bar/BarState.kt" "$bar/src/app/alamos/bar/BarTheme.kt" "$bar/src/app/alamos/bar/BarMotion.kt" "$bar/src/app/alamos/bar/RecordClock.kt" "$bar/tests" \
   "$link/src/app/alamos/bar/link/BarWire.kt" "$link/tests" "$keys/src/app/alamos/keyboard/domain" "$keys/tests"
 names=$(for dir in "$ui/tests" "$task/tests" "$bar/tests" "$link/tests" "$keys/tests"; do
