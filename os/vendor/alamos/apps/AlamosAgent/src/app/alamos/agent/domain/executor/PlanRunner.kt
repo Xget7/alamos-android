@@ -1455,7 +1455,7 @@ internal class PlanRunner(
                             if (showFrames && current.elements.none(Element::password)) {
                                 targetImage = entry.app?.let { app -> runCatching { screen.tapThumbnail(app, element) }.getOrNull() }
                             }
-                            screen.tap(element, mayOrderOrPay(step), done)
+                            screen.tap(element, mayOrderOrPay(step, element), done)
                         }
                         tap
                     }
@@ -1480,12 +1480,12 @@ internal class PlanRunner(
                     is Step.Gesture -> {
                         val element = onlyMatch(current, step) ?: return
                         val touch = touch(current, step) ?: return
-                        val gesture: ((ActionResult) -> Unit) -> Unit = { done -> screen.touch(element, touch, mayOrderOrPay(step), done) }
+                        val gesture: ((ActionResult) -> Unit) -> Unit = { done -> screen.touch(element, touch, mayOrderOrPay(step, element), done) }
                         gesture
                     }
                     is Step.SetLevel -> {
                         val element = onlyMatch(current, step) ?: return
-                        val level: ((ActionResult) -> Unit) -> Unit = { done -> screen.touch(element, Touch.Level(step.level), mayOrderOrPay(step), done) }
+                        val level: ((ActionResult) -> Unit) -> Unit = { done -> screen.touch(element, Touch.Level(step.level), mayOrderOrPay(step, element), done) }
                         level
                     }
                     is Step.Press -> {
@@ -1542,7 +1542,7 @@ internal class PlanRunner(
                 }
                 val target = found.single()
                 val refusal = when {
-                    target.fullLabel?.let(OrderOrPay::named) == true && !mayOrderOrPay(step) -> FailureReason.REFUSED
+                    target.fullLabel?.let(OrderOrPay::named) == true && !mayOrderOrPay(step, target) -> FailureReason.REFUSED
                     step.stepClass != StepClass.IRREVERSIBLE && ClassRule.onTarget(step, target) == StepClass.IRREVERSIBLE ->
                         FailureReason.NEEDS_CONFIRMATION
                     else -> return target.also { acted = it }
@@ -1551,8 +1551,16 @@ internal class PlanRunner(
                 return null
             }
 
-            private fun mayOrderOrPay(step: Step.Targeted) = consent.coversOrderOrPay &&
-                step.at.label?.let(OrderOrPay::named) == true && ((step !is Step.Tap && step !is Step.Gesture) || step.stepClass == StepClass.IRREVERSIBLE)
+            /**
+             * A control can name an order or a payment only in its resource ID, so an irreversible step that
+             * names the whole label of its target has the permission too.
+             */
+            private fun mayOrderOrPay(step: Step.Targeted, target: Element): Boolean {
+                val label = step.at.label ?: return false
+                if (!consent.coversOrderOrPay) return false
+                if (step.stepClass == StepClass.IRREVERSIBLE) return OrderOrPay.named(label) || label == target.fullLabel
+                return OrderOrPay.named(label) && step !is Step.Tap && step !is Step.Gesture
+            }
 
             private fun actionDone(result: ActionResult) {
                 val actedStep = acting ?: return

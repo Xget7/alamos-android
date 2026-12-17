@@ -1019,8 +1019,25 @@ class PlanRunnerTest {
 
         run(screen, plan(tap("Send", WrittenGoal.Gone(label("Send")), StepClass.IRREVERSIBLE)), TaskConsent.ORDER_OR_PAY)
 
-        assertEquals(listOf("tap 1 Send"), screen.actions)
+        assertEquals(listOf("tap 1 Send$ORDER_MARK"), screen.actions)
         assertEquals(listOf("start 1/1", "done 1", "end Done"), events.events)
+    }
+
+    @Test
+    fun `a final button that the plan names in full may pay, because only its resource ID can name the payment`() {
+        val transfer = plan(tap("Send now", shown("Transfer sent"), StepClass.IRREVERSIBLE))
+        val cut = plan(tap("Send n…", shown("Transfer sent"), StepClass.IRREVERSIBLE))
+        fun wallet() = FakeScreen(screenOf(Element(1, Role.BTN, setOf(Flag.TAP), text = "Send now"), app = fakeShop)).apply {
+            onAction = { change(screenOf(txt(2, "Transfer sent"), app = fakeShop)); true }
+        }
+
+        val whole = wallet().also { run(it, transfer, TaskConsent.ORDER_OR_PAY) }
+        val partial = wallet().also { run(it, cut, TaskConsent.ORDER_OR_PAY) }
+        val none = wallet().also { run(it, transfer) }
+
+        assertEquals(listOf("tap 1 Send now$ORDER_MARK"), whole.actions)
+        assertEquals(listOf("tap 1 Send now"), partial.actions)
+        assertEquals(emptyList(), none.actions)
     }
 
     @Test

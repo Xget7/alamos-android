@@ -943,7 +943,7 @@ class RunFeedTest {
         drain()
 
         assertEquals(1, started)
-        assertEquals(listOf("tap Send"), screen.actions)
+        assertEquals(listOf("tap Send$ORDER_MARK"), screen.actions)
         assertEquals(1, states.count { it?.status == TaskStatus.PROPOSED })
         assertFalse(states.dropWhile { it?.status != TaskStatus.PROPOSED }.drop(1).any { it?.actions.orEmpty().isNotEmpty() })
         assertEquals("VOICE:turn-1/call_1", ledger.selected()?.turns?.single()?.runId)

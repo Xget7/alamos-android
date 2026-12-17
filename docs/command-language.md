@@ -511,6 +511,7 @@ In version 5, a `shown` goal can also name its evidence with the keys `as` and `
 - The checker of `start_task` accepts a target or a `to` whose label orders or pays, and a `call` step when a word of its function name orders or pays, as in `payInvoice`, as an `irreversible` step.
   The checker of a repair step and of a debug probe plan refuses such a step.
 - The executor acts on an element whose whole label orders or pays only when the run has the task consent and the plan step names the order or the payment.
+  An `irreversible` step that names the whole label of its target has this permission too, because a button such as "Send now" can name the payment only in its resource ID.
 - A sign-in or a system request on a hidden screen ends the run with the cause `SIGN_IN_NEEDED` or `SYSTEM_REQUEST`.
   The task is incomplete with that cause, and the app stays on its hidden screen until the session closes.
 - Allow All also lets `resolve_apps` return each installed launcher app.
