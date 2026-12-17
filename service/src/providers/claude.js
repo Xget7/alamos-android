@@ -12,6 +12,10 @@ const StopReason = Object.freeze({
   REFUSAL: 'refusal',
   MAX_TOKENS: 'max_tokens',
 });
+const BILLING_ERROR = 'billing_error';
+const SPEND_LIMIT_REACHED = 'enforced_spend_limit_reached';
+// Anthropic sends these two causes as a plain invalid_request_error, so only the text tells them from a bad request.
+const USAGE_LIMIT_TEXT = /^(You have reached your specified .*\busage limits|Your credit balance is too low)\b/;
 const UNSUPPORTED_SCHEMA_KEYWORDS = new Set(['minLength', 'maxLength', 'minimum', 'maximum', 'pattern', 'minItems', 'maxItems', '$schema', '$id']);
 
 function structured(schema) {
@@ -24,11 +28,18 @@ function system(parts) {
   return parts.map((text, index) => (index === 0 ? { type: TEXT, text, cache_control: CACHED } : { type: TEXT, text }));
 }
 
+function isUsageLimit(error) {
+  if (error instanceof Anthropic.PaymentRequiredError || error.type === BILLING_ERROR) return true;
+  if (error.errorCode === SPEND_LIMIT_REACHED) return true;
+  return error instanceof Anthropic.BadRequestError && USAGE_LIMIT_TEXT.test(error.apiMessage ?? '');
+}
+
 function mapped(error) {
   if (error instanceof ServiceError) return error;
   if (error instanceof Anthropic.APIUserAbortError) return new AbortedError();
   if (error instanceof Anthropic.APIConnectionTimeoutError) return serviceErrors.timeout();
   if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) return serviceErrors.missingKey();
+  if (error instanceof Anthropic.APIError && isUsageLimit(error)) return serviceErrors.usageLimit();
   if (error instanceof Anthropic.RateLimitError) return serviceErrors.providerError(Status.UNAVAILABLE);
   if (error instanceof Anthropic.APIError) return serviceErrors.providerError(Status.BAD_GATEWAY);
   return error;

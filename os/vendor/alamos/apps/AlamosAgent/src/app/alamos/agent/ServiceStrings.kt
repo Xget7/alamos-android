@@ -16,6 +16,7 @@ internal fun serviceStrings(context: Context) = ServiceMessages { message ->
         ServiceMessage.REQUEST_TOO_LARGE -> R.string.planner_request_too_large
         ServiceMessage.NOT_PAIRED -> R.string.planner_not_paired
         ServiceMessage.MISSING_KEY -> R.string.planner_missing_key
+        ServiceMessage.USAGE_LIMIT -> R.string.planner_usage_limit
         ServiceMessage.REFUSED -> R.string.planner_refused
         ServiceMessage.TRUNCATED -> R.string.planner_truncated
         ServiceMessage.BAD_PLAN -> R.string.planner_bad_plan

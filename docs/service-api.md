@@ -347,6 +347,7 @@ The phone shows a special message for these codes:
 | `refused` | The model refused the request. |
 | `truncated` | The model answer is not complete. |
 | `bad_plan` | The backend could not make a valid plan. |
+| `usage_limit` | The model provider account reached its spend limit or has no credit. |
 
 For each other code, the phone shows a general service error.
 The minimal backend also uses `unauthorized`, `bad_request`, `too_large`, `not_found`, `method_not_allowed`, `unsupported_media_type`, `provider_error`, `bad_answer` and `internal`.

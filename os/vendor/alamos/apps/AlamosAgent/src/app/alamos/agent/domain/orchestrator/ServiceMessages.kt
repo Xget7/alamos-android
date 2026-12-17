@@ -11,6 +11,7 @@ internal enum class ServiceMessage {
     REQUEST_TOO_LARGE,
     NOT_PAIRED,
     MISSING_KEY,
+    USAGE_LIMIT,
     REFUSED,
     TRUNCATED,
     BAD_PLAN,

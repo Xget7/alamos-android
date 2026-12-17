@@ -83,6 +83,7 @@
     <string name="planner_request_too_large">The request is too large for the planner service.</string>
     <string name="planner_not_paired">This phone is not paired with the Alamos service.</string>
     <string name="planner_missing_key">The planner server needs its provider keys.</string>
+    <string name="planner_usage_limit">Alamos reached its AI usage limit. Raise the limit or wait until it resets.</string>
     <string name="planner_refused">The planner refused this request.</string>
     <string name="planner_truncated">The planner stopped before it finished the plan.</string>
     <string name="planner_bad_plan">The plan did not pass the plan check.</string>

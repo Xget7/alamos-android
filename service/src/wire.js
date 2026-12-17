@@ -22,6 +22,7 @@ export const ErrorCode = Object.freeze({
   METHOD_NOT_ALLOWED: 'method_not_allowed',
   UNSUPPORTED_MEDIA_TYPE: 'unsupported_media_type',
   PROVIDER_ERROR: 'provider_error',
+  USAGE_LIMIT: 'usage_limit',
   BAD_ANSWER: 'bad_answer',
   INTERNAL: 'internal',
 });
@@ -70,6 +71,7 @@ export const Limit = Object.freeze({
   REQUEST_BYTES: 256 * 1024,
   ANSWER_BYTES: 512 * 1024,
   EVENT_BYTES: 512 * 1024,
+  ERROR_BYTES: 16 * 1024,
   STREAM_BYTES: 8 * 1024 * 1024,
   ROUNDS: 16,
   SUMMARY_CHARACTERS: 300,

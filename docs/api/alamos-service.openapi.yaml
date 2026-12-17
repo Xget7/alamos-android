@@ -288,9 +288,9 @@ components:
       type: string
       minLength: 1
       description: >-
-        The phone shows a special message for missing_key, timeout, refused, truncated and bad_plan.
+        The phone shows a special message for missing_key, timeout, refused, truncated, bad_plan and usage_limit.
         It shows a general service error for each other code.
-      examples: [missing_key, timeout, refused, truncated, bad_plan, unauthorized, bad_request, too_large]
+      examples: [missing_key, timeout, refused, truncated, bad_plan, usage_limit, unauthorized, bad_request, too_large]
     StreamError:
       type: object
       required: [error]

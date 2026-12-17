@@ -58,6 +58,7 @@ internal object ServiceStatus {
 
 internal object ServiceErrorCode {
     const val MISSING_KEY = "missing_key"
+    const val USAGE_LIMIT = "usage_limit"
     const val TIMEOUT = "timeout"
     const val REFUSED = "refused"
     const val TRUNCATED = "truncated"
@@ -67,6 +68,7 @@ internal object ServiceErrorCode {
 internal object ServiceErrors {
     fun message(code: String?): ServiceMessage = when (code) {
         ServiceErrorCode.MISSING_KEY -> ServiceMessage.MISSING_KEY
+        ServiceErrorCode.USAGE_LIMIT -> ServiceMessage.USAGE_LIMIT
         ServiceErrorCode.TIMEOUT -> ServiceMessage.TIMEOUT
         ServiceErrorCode.REFUSED -> ServiceMessage.REFUSED
         ServiceErrorCode.TRUNCATED -> ServiceMessage.TRUNCATED

@@ -3,7 +3,9 @@ package app.alamos.agent.platform.link
 import app.alamos.agent.domain.agent.StreamSignal
 import app.alamos.agent.domain.link.LinkFault
 import app.alamos.agent.domain.link.ServiceOrigin
+import app.alamos.agent.domain.orchestrator.ServiceEndpoint
 import app.alamos.agent.domain.orchestrator.ServiceMessages
+import app.alamos.agent.domain.orchestrator.ServiceResponse
 import app.alamos.agent.domain.planner.read.Planning
 import com.sun.net.httpserver.HttpServer
 import java.net.InetAddress
@@ -112,6 +114,21 @@ class CloudTurnStreamTest {
             val signals = mutableListOf<StreamSignal>()
             http(server.origin).stream(emptyMap()) { signals += it }
             assertEquals(listOf<StreamSignal>(StreamSignal.Failed("BAD_RESPONSE")), signals)
+        }
+    }
+
+    @Test
+    fun `a usage limit of the model account names itself in a turn and in a final check`() {
+        val limited = "{\"error\":{\"code\":\"usage_limit\",\"message\":\"m\"}}"
+        StreamServer(503, "application/json", listOf(limited)).use { server ->
+            val signals = mutableListOf<StreamSignal>()
+            http(server.origin).stream(emptyMap()) { signals += it }
+            assertEquals(listOf<StreamSignal>(StreamSignal.Failed("USAGE_LIMIT")), signals)
+
+            val answers = mutableListOf<ServiceResponse>()
+            http(server.origin).post(ServiceEndpoint.CHECK, emptyMap()) { answers += it }
+            assertEquals(listOf<ServiceResponse>(ServiceResponse.Failed("USAGE_LIMIT")), answers)
+            assertEquals(listOf("/turn", "/check").map { LinkFault(it, LinkFault.Kind.SERVICE_ERROR, 503, "code=usage_limit") }, faults)
         }
     }
 

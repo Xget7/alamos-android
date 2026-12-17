@@ -11,6 +11,7 @@ import { loadContract, Schema } from '../src/contract.js';
 import { toProviderMessages } from '../src/conversation.js';
 import { serviceErrors } from '../src/errors.js';
 import { createService } from '../src/http.js';
+import { claudeProvider } from '../src/providers/claude.js';
 import { mockProvider } from '../src/providers/mock.js';
 import { Endpoint, ErrorCode, Http, Limit, Tool, Turn } from '../src/wire.js';
 import { contractChecks, fixture, Fixture, parseEvents, playTurn } from '../scripts/contract-checks.js';
@@ -303,4 +304,48 @@ test('a competing registry writer cannot undo a rotation or revocation', () => {
   assert.equal(listDevices(path).length, 1);
   revokeDevice(path, first.device.id);
   assert.equal(listDevices(path).length, 0);
+});
+
+/** A local HTTP server that gives each request the same answer. */
+async function answering(t, status, body) {
+  const { createServer } = await import('node:http');
+  const server = createServer(async (req, res) => {
+    for await (const _ of req) { /* Read the complete request. */ }
+    res.writeHead(status, { 'content-type': 'application/json' });
+    res.end(typeof body === 'string' ? body : JSON.stringify(body));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  return server.address().port;
+}
+
+test('a spent Claude account is a usage limit, and a bad request is not', async (t) => {
+  const limited = 'You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.';
+  for (const [status, type, message, code] of [
+    [400, 'invalid_request_error', limited, ErrorCode.USAGE_LIMIT],
+    [400, 'invalid_request_error', 'Your credit balance is too low to access the Anthropic API.', ErrorCode.USAGE_LIMIT],
+    [402, 'billing_error', 'raw provider text', ErrorCode.USAGE_LIMIT],
+    [400, 'invalid_request_error', 'messages: Field required', ErrorCode.PROVIDER_ERROR],
+  ]) {
+    const port = await answering(t, status, { type: 'error', error: { type, message } });
+    const saved = { ANTHROPIC_BASE_URL: process.env.ANTHROPIC_BASE_URL, ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY };
+    Object.assign(process.env, { ANTHROPIC_BASE_URL: `http://127.0.0.1:${port}`, ANTHROPIC_API_KEY: 'test-key' });
+    try {
+      const provider = claudeProvider();
+      const args = { model: 'claude-test', system: ['s'], content: 'c', messages: [{ role: Turn.USER, content: 'c' }], tools: [], schema: {}, onText: silent, timeout: 2000 };
+      for (const method of ['generate', 'converse']) {
+        await assert.rejects(provider[method](args), (error) => {
+          assert.equal(error.code, code, `${method} ${message}`);
+          assert.equal(error.message.includes(message), false);
+          return true;
+        });
+      }
+    } finally {
+      for (const [key, value] of Object.entries(saved)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  }
 });

@@ -15,6 +15,7 @@ export const ErrorText = Object.freeze({
   UNSUPPORTED_MEDIA_TYPE: 'The request body must be application/octet-stream.',
   NOT_JSON: 'The request body is not a JSON object.',
   PROVIDER_ERROR: 'The model provider returned an error.',
+  USAGE_LIMIT: 'The model provider account reached its usage limit.',
   BAD_ANSWER: 'The model answer does not follow the contract.',
   INTERNAL: 'The backend failed.',
 });
@@ -44,6 +45,7 @@ export const serviceErrors = Object.freeze({
   badEnvelope: () => new ServiceError(ErrorCode.BAD_REQUEST, Status.BAD_REQUEST, ErrorText.BAD_ENVELOPE),
   badRequest: (message) => new ServiceError(ErrorCode.BAD_REQUEST, Status.BAD_REQUEST, message),
   providerError: (status) => new ServiceError(ErrorCode.PROVIDER_ERROR, status, ErrorText.PROVIDER_ERROR),
+  usageLimit: () => new ServiceError(ErrorCode.USAGE_LIMIT, Status.UNAVAILABLE, ErrorText.USAGE_LIMIT),
   badAnswer: (detail) => new ServiceError(ErrorCode.BAD_ANSWER, Status.BAD_GATEWAY, `${ErrorText.BAD_ANSWER} ${detail}`),
   internal: () => new ServiceError(ErrorCode.INTERNAL, Status.INTERNAL, ErrorText.INTERNAL),
 });
