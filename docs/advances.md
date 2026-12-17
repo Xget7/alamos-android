@@ -55,7 +55,7 @@ Source: [ADR 0008](adr/0008-a-plan-gives-its-app-to-the-user-with-a-last-show-st
 
 ### One language for each model
 
-One Kotlin source makes the Claude schema, the Qwen grammar, the checker and the screen format.
+One Kotlin source makes the planner schema, the repair schema, the checker and the screen format.
 
 Sources: [ADR 0001](adr/0001-one-command-language.md) and the [command language](command-language.md).
 
@@ -68,8 +68,8 @@ Source: [ADR 0004](adr/0004-gestures-act-semantic-first-and-check-without-a-mode
 
 ### Repair, then escalate
 
-A failed step gets one repair step from Qwen.
-When Qwen cannot repair it, Qwen escalates to Claude with a cause.
+A failed step gets one repair step from Claude Haiku.
+When Haiku cannot repair it, it escalates to the planner with a cause.
 
 Source: [ADR 0005](adr/0005-qwen-repairs-a-failed-step-and-escalates-to-claude.md).
 

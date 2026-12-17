@@ -55,7 +55,7 @@ It gives no speech recognition to other apps: it answers each start with `Speech
 ## Plan executor
 
 The executor runs a checked plan of the command language on the hidden screen, one step at a time.
-`domain/command` holds the language: one Kotlin source makes the Claude schema, the Qwen schema, the checker, the command table, the screen block and the label cleaner.
+`domain/command` holds the language: one Kotlin source makes the Claude schema, the local schema, the checker, the command table, the screen block and the label cleaner.
 
 1. `PlanCheck` rejects a plan that breaks the rules of the language.
    It raises the class of a step that cannot be undone, and of a step whose label orders or pays.
@@ -71,7 +71,7 @@ The executor runs a checked plan of the command language on the hidden screen, o
    The app of the last `open` step must stay in front, unless the goal of the step is another app.
    A failed action, a missing or doubled target and an expired deadline ask `StepRepair` for one repair step first.
    The executor reads the screen again for the request and first checks the goal of the planned step on it; when the goal holds, the step ends `done_late` with no repair request.
-   `ServiceStepRepair` sends the fresh screen block, the failed step and the tried repairs to `POST /repair-step`, and Qwen answers one step, `done` or `escalate`.
+   `ServiceStepRepair` sends the fresh screen block, the failed step and the tried repairs to `POST /repair-step`, and the executor model answers one step, `done` or `escalate`.
    `PlanCheck.repair` checks the answer with the rules of a planned step, a class ceiling of at most `reversible` and no typing into a password field; a rejected answer goes back with its errors.
    A `reach` step runs no planned action: when its goal does not show, it fails with `delegated` and asks `StepRepair` at once.
    Each answer runs like a repair step, and the executor checks the `reach` step again after each answer; the step ends only when its goal shows, and `done` does not end it.
@@ -93,7 +93,7 @@ The executor runs a checked plan of the command language on the hidden screen, o
    `ToolResults.previewed` gives those blocks to the planner under `Screen <n> of <count>` heading lines, at most `ToolText.MAX_TURN_TOOL_RESULT_CHARS` characters.
    When no pair matched, the step ends done and opens nothing; when the row tap fails, the run fails.
    A lost app, an escalation, no answer or the end of the budget fails the step and ends the run, and the task result carries the escalation with its kind, cause and tried repairs.
-   The journal writes an `escalated` row, and the task line names the failure, the count of repair steps and why Qwen stopped.
+   The journal writes an `escalated` row, and the task line names the failure, the count of repair steps and why the executor model stopped.
    After a failed run, it reads the screen one more time, and the task result gives that failure screen to the planner.
    When only the last work of the plan failed (`RunProgress.mayShowResult`), the result check reads that screen first, because the goal label of a `reach` step can be wrong.
    A confirmed result makes the run done, and `RunControl` then does the `show` step that the run did not get to.
@@ -491,7 +491,7 @@ KOTLIN_HOME=<kotlin compiler directory> tools/alamos/kotlin-test-mac.sh
 
 AlamosAgent sends each completed voice or chat message to the external cloud orchestrator with one `POST /turn`.
 The service holds the provider keys.
-Claude answers and plans, Jev chooses the Claude model for a round that follows a tool call, and the Qwen models only execute, repair and verify steps.
+Claude answers and plans, Jev chooses the Claude model for a round that follows a tool call, and Claude Haiku only executes, repairs and verifies steps.
 The service keeps no conversation: the phone owns the session and sends it with each request.
 
 `HttpsCloudLink` is a direct link from the phone to a provider with a key from a key slot; no part of the turn path builds it.
@@ -604,7 +604,7 @@ When a shown-text goal needs image evidence, the session uses the configured
 frame verifier. The default verifier reads the frame with local OCR over gRPC
 Binder. Select `cloud` in the `alamos_fast_inference` global setting to send
 a bounded JPEG and the target label to the backend. The backend sends both to
-Cerebras. Each session keeps its verifier until it closes.
+Claude Haiku. Each session keeps its verifier until it closes.
 For a step of a version 5 plan, the request also has `contract` and `context`.
 `contract` is the version of the fixed instruction text of the verifier, `verify-1`.
 `context` has the app, the task of the plan and the purpose of the step.

@@ -489,7 +489,7 @@ components:
               type: object
               properties:
                 visual:
-                  enum: [device, qwen]
+                  enum: [device, cloud]
     Delta:
       type: object
       properties:

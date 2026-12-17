@@ -297,12 +297,12 @@ class DeviceAgentToolsTest {
 
     @Test
     fun `start task takes the visual source of the round only when cloud vision is allowed`() {
-        call(ToolCall("c1", "start_task", startArguments()), visual = "qwen")
+        call(ToolCall("c1", "start_task", startArguments()), visual = "cloud")
         assertEquals(VisualRole.DEVICE, tasks.started.last().plan.visual)
         tasks.end(TaskEnd.Ran(RunOutcome.Stopped, null))
         cloudVision = true
-        call(ToolCall("c2", "start_task", startArguments()), visual = "qwen")
-        assertEquals(VisualRole.QWEN, tasks.started.last().plan.visual)
+        call(ToolCall("c2", "start_task", startArguments()), visual = "cloud")
+        assertEquals(VisualRole.CLOUD, tasks.started.last().plan.visual)
     }
 
     @Test

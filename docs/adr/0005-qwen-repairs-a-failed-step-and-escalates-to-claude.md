@@ -6,6 +6,12 @@ status: accepted
 
 When a planned step cannot proceed, the executor asks Qwen for one repair step before the run fails.
 Qwen is `qwen-3.8-27b` on Cerebras, and the cloud service calls it through `POST /repair-step`.
+
+Since 17 December 2026 the executor model is Claude Haiku 5.5 on the Claude API, and the service uses no Cerebras key.
+Read Claude Haiku where this file and the later ADRs say Qwen; the order of the repair and the phone check stay the same.
+The repair eval gave Haiku 63 of 73 correct answers with a median of 2.0 seconds.
+Qwen had 61 of 70 after the retries, with an older prompt and a median below one second, so each repair step is about one second slower.
+
 Command language version 8 adds the repair answer: one step, `done`, or `escalate` with a cause.
 
 The repair works in this order:

@@ -38,7 +38,7 @@ Android 17 disables window and activity transition animations when it creates ea
 Android sends `allowCloudVision: true` in the context of `/turn` when the device owner selects cloud vision (`alamos_fast_inference=cloud`).
 The backend can return `execution.visual` with the `start_task` call.
 A value of `device` keeps visual checks on the device.
-A value of `qwen` allows Qwen to check a shown label on the visible app crop while the setting is enabled.
+A value of `cloud` allows the cloud model to check a shown label on the visible app crop while the setting is enabled.
 A response that omits this field uses the existing device setting.
 Android keeps receipt text recognition and receipt matching evidence on the device in all modes.
 The executor still checks the target app, window coverage, sensitive fields and lock state before it sends a frame.
@@ -47,7 +47,7 @@ The executor still checks the target app, window coverage, sensitive fields and 
 
 Claude assigns a purpose to each screen in the plan. Android uses its accessibility tree to try the planned action first. If a read needs navigation, Android offers the screen executor actions that apply to the current screen. A missing navigation tap can also be skipped when the next read already has a visible target. This applies to transaction rows, receipt images and named values.
 
-With cloud vision enabled for the run, Android sends `POST /execute-step` with the user goal, the screen purpose, the current observation, the app capture and the offered actions. The backend asks Qwen for one choice. A configured GPT OSS executor uses the text observation. With supervision enabled, an explicit request for guidance gives Claude Sonnet one chance to select an offered action or stop. The user goal holds the first request of the task and the latest request, so a task with many corrections stays in the 16,001-character limit.
+With cloud vision enabled for the run, Android sends `POST /execute-step` with the user goal, the screen purpose, the current observation, the app capture and the offered actions. The backend asks the executor model for one choice. With supervision enabled, an explicit request for guidance gives Claude Sonnet one chance to select an offered action or stop. The user goal holds the first request of the task and the latest request, so a task with many corrections stays in the 16,001-character limit.
 Android does not shorten a longer goal; it refuses the recovery.
 When the step ends or the run stops, Android cancels the decision request.
 A request that waits for the worker is not sent, and an active request is disconnected.
@@ -62,16 +62,16 @@ A `reach` step whose goal does not show sends the same request at once with the 
 1. `PlanRunner` reads the screen of the lane again.
    It asks no repair while a password field is on the screen.
 2. `ServiceStepRepair` sends `POST /repair-step` with the user goal, the task, the failed step, its purpose, the cause, the screen block and the tried repairs.
-3. The backend asks Qwen for one repair answer of the newest command language version, with an 8-second deadline.
-4. `PlanCheck.repair` checks the answer on the screen block that Qwen got, with the class ceiling of the repair.
-5. A valid step runs on the hidden screen, and the chat shows a Qwen row for it.
+3. The backend asks the executor model for one repair answer of the newest command language version, with an 8-second deadline.
+4. `PlanCheck.repair` checks the answer on the screen block that the executor model got, with the class ceiling of the repair.
+5. A valid step runs on the hidden screen, and the chat shows a row for it.
    A rejected answer goes back with the errors of the check.
 6. `done` ends the failed step, and the plan continues.
    `done` does not end a `reach` step: that step ends only when its goal shows.
    `escalate`, no answer, or the end of the budget ends the run.
    The task result then carries `escalation` with `kind` (`escalated`, `failed`, `no_budget` or `unavailable`), `cause` and `tried`, and Claude plans again from it.
    The journal writes an `escalated` row with the kind, the cause and the count of tried repairs.
-   The task line names the failure, the count of repair steps and why Qwen stopped, also for a plan run from `LaneProbe`.
+   The task line names the failure, the count of repair steps and why the executor model stopped, also for a plan run from `LaneProbe`.
    The backend log of `step_repair` writes `why`, `reason` (the meaning of the cause), `failure` and `tried`.
 
 The repair needs a screen that the phone can show: no private content and no lock screen.
@@ -238,7 +238,7 @@ When a frame needs a crop, Android reads RGBA rows into a bounded bitmap with a 
 | SessionOpener, PlanRunner and SessionScreen | Classes inside the assistant | Open a ComputerControl session, dispatch input and verify the result on its display. |
 | HandlerDeadlines and SqliteJournal | Android platform adapters | Schedule deadlines. Store step records in SQLite. |
 | OcrBridge and OcrService | OCR app processes `:bridge` and `:recognition` | A signature-protected content provider receives a HardwareBuffer. It calls `alamos.ReceiptOcr/Read` over gRPC Binder. ML Kit returns text lines. |
-| Cloud orchestrator and MCP adapter | External backend host | The adapter accepts MCP over stdio. The backend calls Jev, Claude and Cerebras. A paired handset uses HTTPS. |
+| Cloud orchestrator and MCP adapter | External backend host | The adapter accepts MCP over stdio. The backend calls Jev and Claude. A paired handset uses HTTPS. |
 
 ## Factory scroll test
 

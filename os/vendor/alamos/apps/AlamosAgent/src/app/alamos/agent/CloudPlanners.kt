@@ -63,7 +63,7 @@ internal class CloudPlanners(caller: Context) {
     }
 
     fun screenDecision(role: VisualRole?, screenAllowed: (String) -> Boolean): ScreenDecision? {
-        if (role != VisualRole.QWEN || !cloudVisionAllowed()) return null
+        if (role != VisualRole.CLOUD || !cloudVisionAllowed()) return null
         return ServiceScreenDecision(post) { screen -> cloudVisionAllowed() && screenAllowed(screen) }
     }
 

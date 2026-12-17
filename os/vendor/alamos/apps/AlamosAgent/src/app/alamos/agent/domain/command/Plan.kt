@@ -235,7 +235,7 @@ internal data class PlanGraph(val nodes: List<StepNode>) {
     }
 }
 
-internal enum class VisualRole(val wire: String) { DEVICE("device"), QWEN("qwen") }
+internal enum class VisualRole(val wire: String) { DEVICE("device"), CLOUD("cloud") }
 
 internal enum class Browse { COMPARE, INSPECT }
 

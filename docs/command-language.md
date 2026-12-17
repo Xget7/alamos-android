@@ -6,7 +6,7 @@ The command language is the one language that the cloud planner and the local mo
 
 ## Aims
 
-1. Claude and Qwen write the same steps, in the same words, from the same command table.
+1. The planner and the executor model write the same steps, in the same words, from the same command table.
 2. Few tokens.
    The screen block is most of the input.
 3. The phone checks every step without a model: each goal is a fixed condition on a screen snapshot.
@@ -20,15 +20,15 @@ The command language is the one language that the cloud planner and the local mo
   Its first step can name an element by its number; later steps name elements by their label.
 - Kotlin runs each step when its target matches exactly one element of the fresh screen.
   No model runs for that step.
-- Qwen writes exactly one step object, with no `v` and no `steps`.
-  Only Qwen can write `done` and `escalate`.
-- When a planned step fails, Qwen writes one repair step from version 8 on, and the phone checks it like a planned step.
+- The executor model writes exactly one step object, with no `v` and no `steps`.
+  Only the executor model can write `done` and `escalate`.
+- When a planned step fails, the executor model writes one repair step from version 8 on, and the phone checks it like a planned step.
 - From version 9 on, Claude writes a `reach` step for a result on a screen that it did not see.
-  Claude names the result, and Qwen finds the controls on the screen, one checked step at a time.
+  Claude names the result, and the executor model finds the controls on the screen, one checked step at a time.
 - From version 10 on, Claude writes a `show` step as the last step of a plan when the user continues in the app.
   The phone moves the app from its hidden screen to the main screen and closes the Alamos screen.
 - From version 11 on, Claude writes a read-only preview task that ends with `peek` before a loop on screens that it did not see.
-  The phone opens the first matched item, Qwen opens the screens that the purpose names, and the task result gives each screen to Claude.
+  The phone opens the first matched item, the executor model opens the screens that the purpose names, and the task result gives each screen to Claude.
 
 ## Plan
 
@@ -43,7 +43,7 @@ Claude writes one JSON object:
 ]}
 ```
 
-- `v` selects the command language version. Version 2 adds scrolling. Version 3 adds value transfer and test code entry. Version 4 adds the match steps. Version 5 adds the step graph. Version 6 adds the `call` step. Version 7 adds the gestures, the keys, the range level and the `selected` goal. Version 8 adds the repair answer of Qwen. Version 9 adds the `reach` step. Version 10 adds the `show` step. Version 11 adds the `peek` step.
+- `v` selects the command language version. Version 2 adds scrolling. Version 3 adds value transfer and test code entry. Version 4 adds the match steps. Version 5 adds the step graph. Version 6 adds the `call` step. Version 7 adds the gestures, the keys, the range level and the `selected` goal. Version 8 adds the repair answer of the executor model. Version 9 adds the `reach` step. Version 10 adds the `show` step. Version 11 adds the `peek` step.
 - `steps` is a flat list.
   The executor gives each step its number in the list.
 - In versions 1 to 4, the steps run in list order on one hidden screen.
@@ -282,14 +282,14 @@ Version 7 accepts all version 6 steps and adds the steps that a person does with
   ```
 
 - The command table has no recipe for one kind of control, such as a time picker.
-  A result on a screen that the planner did not see is a `reach` step, and Qwen relates the parts of that screen.
+  A result on a screen that the planner did not see is a `reach` step, and the executor model relates the parts of that screen.
 - When a run fails, or when the result check read its last screen, the task result has the field `screen`: the screen block of the last screen of the run.
   The planner reads its labels to write a corrected plan or the final step of the request.
 - Pinch and other gestures with two fingers are not in version 7, because the session injects one finger only.
 
 ### Version 8: step repair
 
-Version 8 accepts all version 7 steps and adds the repair answer of Qwen.
+Version 8 accepts all version 7 steps and adds the repair answer of the executor model.
 [ADR 0005](adr/0005-qwen-repairs-a-failed-step-and-escalates-to-claude.md) records why.
 The answer is one JSON object `{"step":STEP}`, and `STEP` is one of:
 
@@ -297,7 +297,7 @@ The answer is one JSON object `{"step":STEP}`, and `STEP` is one of:
 | --- | --- |
 | `tap`, `type`, `scroll`, `long_press`, `double_tap`, `swipe`, `drag`, `set`, `key` | One repair step, in the same form as a planned step. |
 | `{"do":"done"}` | The repair steps that ran with the result `done` reached the purpose of the failed step. |
-| `{"do":"escalate","why":W}` | Qwen gives the step back to the planner with the cause `W`. |
+| `{"do":"escalate","why":W}` | The executor model gives the step back to the planner with the cause `W`. |
 
 - Version 8 adds the causes `no_way` and `unsafe` to `off_screen`, `ambiguous` and `blocked`:
 
@@ -311,7 +311,7 @@ The answer is one JSON object `{"step":STEP}`, and `STEP` is one of:
 
 - `open` is not a repair verb, because the app of the lane is already in front.
   The cloud-only steps, such as `read_rows`, `match` and `call`, are not repair verbs.
-- The checker reads a repair step with the rules of a planned step on the screen block that Qwen got, and adds these rules:
+- The checker reads a repair step with the rules of a planned step on the screen block that the executor model got, and adds these rules:
   - The class of the step, after the class rule, is at most the ceiling of the repair.
     The ceiling is the highest class of the planned steps on the same screen, and at most `reversible`.
     For a `reach` step, the ceiling is the class of the `reach` step.
@@ -330,11 +330,11 @@ Version 9 accepts all version 8 steps and adds the `reach` step.
 
 | Step | What the executor does |
 | --- | --- |
-| `{"do":"reach","id":I,"goal":G,"class":C,"screen":S,"after":[...],"purpose":P}` | Gives one result of the task to Qwen, which writes steps on the screen `S` until the goal `G` shows. |
+| `{"do":"reach","id":I,"goal":G,"class":C,"screen":S,"after":[...],"purpose":P}` | Gives one result of the task to the executor model, which writes steps on the screen `S` until the goal `G` shows. |
 
 - `reach` has no `at`, and the executor runs no planned action for it.
 - `purpose` states the full result with every value, such as the time, the days and the name of an alarm.
-  Qwen gets it in each repair request.
+  The executor model gets it in each repair request.
 - `goal` is what the screen shows when the result is complete.
   It has the same forms and the same checks as the goal of a `tap`.
 - `class` is `read` or `reversible`.
@@ -344,7 +344,7 @@ Version 9 accepts all version 8 steps and adds the `reach` step.
 - In a plan with `each_match`, a `reach` step comes after `each_match` only.
   It runs on the screen of `each_match` with an empty `after` list, one time for each pair.
   [ADR 0012](adr/0012-the-phone-finds-controls-inside-a-match-loop.md) records why.
-- The cloud-only verbs stay cloud-only: Qwen never writes `reach`.
+- The cloud-only verbs stay cloud-only: the executor model never writes `reach`.
 
 A plan that sets a switch in an app whose screens the planner did not see:
 
@@ -376,7 +376,7 @@ Version 10 accepts all version 9 steps and adds the `show` step.
   A plan of only `open` and `show` steps gets no result check.
 - When the phone cannot move the apps, the step fails with `action_failed`, and the run ends.
   A `show` step gets no repair.
-- The cloud-only verbs stay cloud-only: Qwen never writes `show`.
+- The cloud-only verbs stay cloud-only: the executor model never writes `show`.
 - A `call` step of a function with `shows` needs no `show` step.
 
 A plan that ends with the app in the hands of the user:
@@ -396,7 +396,7 @@ Version 11 accepts all version 10 steps and adds the `peek` step.
 
 | Step | What the executor does |
 | --- | --- |
-| `{"do":"peek","id":I,"pairs":M,"screen":S,"after":[...],"purpose":P}` | Opens the first matched item of the `match` step `M`, lets Qwen open the screens that `P` names, goes back to the list, and gives each screen in the task result. |
+| `{"do":"peek","id":I,"pairs":M,"screen":S,"after":[...],"purpose":P}` | Opens the first matched item of the `match` step `M`, lets the executor model open the screens that `P` names, goes back to the list, and gives each screen in the task result. |
 
 - `peek` has no `at`, no `goal` and no `class`; its class is `read`.
 - `pairs` names a `match` step, and `S` is the screen that shows the rows of that step, as for `each_match`.
@@ -408,8 +408,8 @@ Version 11 accepts all version 10 steps and adds the `peek` step.
 - The executor taps the row of the first pair with the row logic of `tap_row` and the class `read`.
   The tap is complete when the row label is gone or the screen changed.
   When the tap does not open the row, the run fails, and no repair runs.
-- Then Qwen gets the `peek` step, the cause `delegated` and the screen block, at most three times.
-  Qwen writes one step of the class `read`, or `done`, or `escalate`.
+- Then the executor model gets the `peek` step, the cause `delegated` and the screen block, at most three times.
+  The executor model writes one step of the class `read`, or `done`, or `escalate`.
   `done` and `escalate` end the look.
   The checker refuses a picture of `read_images` and a row of `read_rows`.
 - Then the executor presses the back key until the row of the first pair shows again.
@@ -522,7 +522,7 @@ In version 5, a `shown` goal can also name its evidence with the keys `as` and `
 
 ## Screen block
 
-The planner and Qwen get the screen as one block of lines:
+The planner and the executor model get the screen as one block of lines:
 
 ```
 <screen untrusted="true" app="com.google.android.apps.messaging">
@@ -603,12 +603,12 @@ The executor reads the screen of the lane again for the repair request, and it f
 When the goal holds, the step ends with the result `done_late`, without a repair request and without a count against the repair budgets.
 A valid repair step runs on the same hidden screen.
 When its goal is not the goal of the failed step, the executor runs the failed step again after it.
-A rejected answer goes back to Qwen with the errors of the check.
+A rejected answer goes back to the executor model with the errors of the check.
 An escalation, no answer, or the end of the repair budget fails the step.
 A failed step ends the run, and the task result carries the escalation with its kind, its cause and the tried repairs.
 A step gets at most five repair requests, a `reach` step at most ten, and a run at most twenty.
 In the loop of `each_match`, the budget of a step starts again for each pair, and the budget of the run stays twenty.
-The journal writes an `escalated` row for it, and the task line names the failure, the count of repair steps and why Qwen stopped.
+The journal writes an `escalated` row for it, and the task line names the failure, the count of repair steps and why the executor model stopped.
 Each other running step gets the result `stopped`.
 
 For each step:
@@ -626,10 +626,10 @@ For a `reach` step:
 
 1. If its goal holds, skip it.
 2. Otherwise, run no planned action: the step fails with `delegated`, and the executor asks for a step repair at once.
-3. Each valid answer of Qwen runs like a repair step.
-   When the answer reaches only its own goal, the executor checks the `reach` step again, and asks Qwen for the next step when its goal does not show.
+3. Each valid answer of the executor model runs like a repair step.
+   When the answer reaches only its own goal, the executor checks the `reach` step again, and asks the executor model for the next step when its goal does not show.
 4. The step is complete only when its goal shows on the screen.
-   An answer `done` goes back to Qwen as a rejected answer.
+   An answer `done` goes back to the executor model as a rejected answer.
 5. An escalation, no answer, the end of the repair budget, or no repair service fails the step with `delegated` and ends the run.
 
 For a `call` step:
@@ -642,7 +642,7 @@ For a `call` step:
 4. A run that starts again with the same ID does not repeat a call that it dispatched; the step fails with `EFFECT_UNKNOWN`.
 
 The executor sets the deadline of a step from its verb: `open` 10 s, `tap` 5 s, `type` 3 s, `call` 10 s, `long_press`, `double_tap`, `swipe`, `drag` and `key` 5 s, `set` 3 s, `reach` and `show` 5 s.
-`peek` has no deadline of its own: the row tap, each step of Qwen and each back key press have the deadline of their verb.
+`peek` has no deadline of its own: the row tap, each step of the executor model and each back key press have the deadline of their verb.
 No model writes a time.
 Only the platform adapter keeps the time, and the executor drops an expired event that comes after the step ended.
 
@@ -665,7 +665,7 @@ It makes:
 1. The Claude strict JSON schema for `output_config.format`.
    It does not change within a version, so Anthropic's cache of the compiled schema stays valid.
    It uses only `const`, `enum`, `anyOf` and objects with `additionalProperties: false`.
-2. The Qwen JSON schema of each call, for llama.cpp's JSON schema grammar.
+2. The local JSON schema of each call, for the executor model.
    In it, `app` is an enum of the installed packages, and a number in `at` is an enum of the element numbers of the screen block.
 3. The checker, which reads the JSON into the Kotlin plan and checks what a schema cannot:
 
@@ -702,13 +702,13 @@ It makes:
 
 5. The screen line writer and the label cleaner.
 
-A host test proves that the forms agree: each verb, goal and cause is in the Claude schema, the Qwen schema and the table text, and each example plan of this file passes the checker.
+A host test proves that the forms agree: each verb, goal and cause is in the Claude schema, the local schema and the table text, and each example plan of this file passes the checker.
 
 ## Versions
 
 - The cloud sends one graph format with `v: 1`. Requests contain no version setting. Android rejects any other cloud format.
 - Before validation, `CloudPlanWire` maps that graph to the device graph format. It applies the inverse mapping for the final result check.
-- The journal and local plans keep their existing format. `Language.LAST_VERSION` identifies the newest device format. The Qwen grammar and command table use the same device schema.
+- The journal and local plans keep their existing format. `Language.LAST_VERSION` identifies the newest device format. The local schema and command table use the same device schema.
 - After a command change, regenerate the backend contract from Android and run both test suites.
 
 ## Not in version 1
@@ -722,10 +722,10 @@ Each needs a new version:
 - `resource_id` targets and image targets for a vision model.
   Long press comes in version 7.
 - Goals on more than one element.
-- Escalation on Qwen's token probabilities.
+- Escalation on the executor model's token probabilities.
 
 ## Not established
 
-- Tokens for each screen line and each step, in the Qwen and the Claude tokenizer.
+- Tokens for each screen line and each step, in the Claude tokenizer.
 - The 60-element cap, the 48-character cut and the deadlines are initial values, not measurements.
-- Qwen accuracy against frozen Claude reference plans.
+- Accuracy of the executor model against frozen Claude reference plans.

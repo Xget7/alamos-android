@@ -252,24 +252,29 @@ _Avoid_: node ID, index
 The cleaned text by which a step names an element on a screen that the writer has not seen.
 _Avoid_: selector, locator
 
+**Executor model**:
+The small cloud model that writes a repair step or chooses one offered action on one screen, and never plans.
+Since 17 December 2026 it is Claude Haiku 5.5; before that day it was Qwen, and older ADRs use that name.
+_Avoid_: Qwen, local model, planner
+
 **Repair**:
-One step that Qwen writes, through the cloud service, when a plan step does not match the screen or does not reach its goal.
+One step that the executor model writes, through the cloud service, when a plan step does not match the screen or does not reach its goal.
 The phone checks it like a planned step before it runs.
 _Avoid_: retry, fix-up
 
 **Reach step**:
 A plan step that names one result that the user can see, with its full purpose and the goal that the screen shows when it is complete, and no control.
-Qwen finds the controls on the fresh screen and writes one checked step at a time until the goal shows.
+The executor model finds the controls on the fresh screen and writes one checked step at a time until the goal shows.
 _Avoid_: sub-goal, macro, delegated tap
 
 **Preview**:
 A read-only task that ends with a `peek` step.
-The phone opens the first matched item, Qwen opens the screens that the purpose names with steps of the class `read`, and the phone goes back to the list.
+The phone opens the first matched item, the executor model opens the screens that the purpose names with steps of the class `read`, and the phone goes back to the list.
 The task result gives each screen to the cloud planner, so that it writes the loop with labels that it saw.
 _Avoid_: dry run, probe, scout
 
 **Escalation**:
-The handover of a failed step from Qwen to the cloud planner, with its cause, the tried repairs and the current screen block.
+The handover of a failed step from the executor model to the cloud planner, with its cause, the tried repairs and the current screen block.
 _Avoid_: fallback, bounce
 
 **App rule**:

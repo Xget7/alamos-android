@@ -10,9 +10,9 @@ import kotlin.test.assertTrue
 class FormsTest {
     private val settings = "com.android.settings"
     private val claude = JsonText.read(JsonText.write(ClaudeSchema.plan)) as Map<*, *>
-    private val qwen = JsonText.read(JsonText.write(local(Language.FIRST_VERSION))) as Map<*, *>
+    private val local = JsonText.read(JsonText.write(local(Language.FIRST_VERSION))) as Map<*, *>
     private val claudeText = JsonText.write(ClaudeSchema.plan)
-    private val qwenText = JsonText.write(local(Language.FIRST_VERSION))
+    private val localText = JsonText.write(local(Language.FIRST_VERSION))
 
     private fun local(version: Int) = StepSchema.anyOf(StepSchema.steps(Writer.LOCAL, version))
 
@@ -45,26 +45,26 @@ class FormsTest {
     }
 
     @Test
-    fun `each verb, goal and cause is in the Claude schema, the Qwen schema and the table text, and escalate only where the local model writes`() {
+    fun `each verb, goal and cause is in the Claude schema, the local schema and the table text, and escalate only where the local model writes`() {
         Verb.forVersion(Language.FIRST_VERSION).forEach { verb ->
             assertTrue("{\"do\":\"${verb.wire}\"" in CommandTable.TEXT, verb.wire)
-            assertTrue("\"const\":\"${verb.wire}\"" in qwenText, verb.wire)
+            assertTrue("\"const\":\"${verb.wire}\"" in localText, verb.wire)
             assertEquals(Writer.CLOUD in verb.writers, "\"const\":\"${verb.wire}\"" in claudeText, verb.wire)
         }
         GoalKind.forVersion(Language.FIRST_VERSION).forEach { kind ->
             assertTrue("{\"${kind.wire}\":" in CommandTable.TEXT, kind.wire)
             assertTrue(goalKeys(claude).contains(kind.wire), kind.wire)
-            assertTrue(goalKeys(qwen).contains(kind.wire), kind.wire)
+            assertTrue(goalKeys(local).contains(kind.wire), kind.wire)
         }
         Cause.forVersion(Language.FIRST_VERSION).forEach { cause ->
             assertTrue("\"${cause.wire}\"" in CommandTable.TEXT, cause.wire)
-            assertTrue("\"${cause.wire}\"" in qwenText, cause.wire)
+            assertTrue("\"${cause.wire}\"" in localText, cause.wire)
             assertFalse("\"${cause.wire}\"" in claudeText, cause.wire)
         }
         StepClass.entries.forEach { stepClass ->
             assertTrue("\"${stepClass.wire}\"" in CommandTable.TEXT, stepClass.wire)
             assertTrue("\"${stepClass.wire}\"" in claudeText, stepClass.wire)
-            assertTrue("\"${stepClass.wire}\"" in qwenText, stepClass.wire)
+            assertTrue("\"${stepClass.wire}\"" in localText, stepClass.wire)
         }
     }
 
@@ -78,12 +78,12 @@ class FormsTest {
 
     @Test
     fun `the example local step of the definition fits the local step schema`() {
-        assertTrue(SchemaFit.fits(qwen, JsonText.read("{\"do\":\"open\",\"app\":\"com.android.camera2\"}")))
-        assertTrue(SchemaFit.fits(qwen, JsonText.read("{\"do\":\"escalate\",\"why\":\"off_screen\"}")))
-        assertTrue(SchemaFit.fits(qwen, JsonText.read("{\"do\":\"tap\",\"at\":4,\"goal\":{\"app\":\"com.android.settings\"},\"class\":\"read\"}")))
-        assertTrue(SchemaFit.fits(qwen, JsonText.read("{\"do\":\"type\",\"at\":\"Search\",\"text\":\"hi\"}")))
-        assertFalse(SchemaFit.fits(qwen, JsonText.read("{\"do\":\"escalate\",\"why\":\"no_way\"}")))
-        assertFalse(SchemaFit.fits(qwen, JsonText.read("{\"v\":1,\"steps\":[]}")))
+        assertTrue(SchemaFit.fits(local, JsonText.read("{\"do\":\"open\",\"app\":\"com.android.camera2\"}")))
+        assertTrue(SchemaFit.fits(local, JsonText.read("{\"do\":\"escalate\",\"why\":\"off_screen\"}")))
+        assertTrue(SchemaFit.fits(local, JsonText.read("{\"do\":\"tap\",\"at\":4,\"goal\":{\"app\":\"com.android.settings\"},\"class\":\"read\"}")))
+        assertTrue(SchemaFit.fits(local, JsonText.read("{\"do\":\"type\",\"at\":\"Search\",\"text\":\"hi\"}")))
+        assertFalse(SchemaFit.fits(local, JsonText.read("{\"do\":\"escalate\",\"why\":\"no_way\"}")))
+        assertFalse(SchemaFit.fits(local, JsonText.read("{\"v\":1,\"steps\":[]}")))
     }
 
     @Test
@@ -112,7 +112,7 @@ class FormsTest {
             (schema["minItems"] as Long?)?.let { assertTrue(it <= 1) }
         }
         node(claude)
-        node(qwen)
+        node(local)
         node(JsonText.read(JsonText.write(RepairSchema.answer)) as Map<*, *>)
         RepairSchema.guide.forEach { node(JsonText.read(JsonText.write(it[RepairSchema.KEYS])) as Map<*, *>) }
     }
@@ -124,9 +124,9 @@ class FormsTest {
             SchemaFit.walk(schema) { if (it["type"] == "object" && "do" in (it["properties"] as Map<*, *>)) found += it }
             return found
         }
-        (steps(claude) + steps(qwen)).forEach { assertEquals("do", (it["properties"] as Map<*, *>).keys.first()) }
+        (steps(claude) + steps(local)).forEach { assertEquals("do", (it["properties"] as Map<*, *>).keys.first()) }
         val verbs = Verb.forVersion(Language.FIRST_VERSION)
-        assertEquals(verbs.count { Writer.CLOUD in it.writers } + verbs.size, (steps(claude) + steps(qwen)).size)
+        assertEquals(verbs.count { Writer.CLOUD in it.writers } + verbs.size, (steps(claude) + steps(local)).size)
     }
 
     @Test
@@ -136,7 +136,7 @@ class FormsTest {
         val scroll = """{"do":"scroll","direction":"forward","goal":{"shown":"Row"}}"""
         assertTrue(SchemaFit.fits(cloudV2, JsonText.read("""{"v":2,"steps":[$scroll]}""")))
         assertTrue(SchemaFit.fits(localV2, JsonText.read(scroll)))
-        assertFalse(SchemaFit.fits(qwen, JsonText.read(scroll)))
+        assertFalse(SchemaFit.fits(local, JsonText.read(scroll)))
         assertFalse(SchemaFit.fits(localV2, JsonText.read(scroll.replace("shown", "gone"))))
         assertFalse(SchemaFit.fits(localV2, JsonText.read(scroll.replace("forward", "down"))))
         assertTrue("""{"do":"scroll","direction":"forward"|"backward","goal":{"shown":LABEL}}""" in

@@ -315,7 +315,7 @@ A chunk has this form:
 | `choices[0].finish_reason` | `stop`, `tool_calls` or `length`, in the last chunk. |
 | `usage` | Optional token counts, in the last chunk. |
 | `alamos.model` | Optional model name, in the last chunk. |
-| `alamos.execution.visual` | Optional. `device` or `qwen`, with a `start_task` call. |
+| `alamos.execution.visual` | Optional. `device` or `cloud`, with a `start_task` call. |
 
 The phone refuses a stream when one of these rules is false:
 

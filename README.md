@@ -46,13 +46,13 @@ flowchart TB
     Check -->|"a function does the task"| Call["Call the app function"]
     Check -->|"no function"| Steps["Run steps on<br/>a hidden screen"]
     Steps --> Goal{"Goal shows?"}
-    Goal -->|"no"| Qwen["Qwen writes<br/>one repair step"]
-    Qwen -->|"repair step"| Steps
-    Qwen -->|"cannot repair,<br/>escalate with the cause"| Claude
+    Goal -->|"no"| Repair["Claude Haiku writes<br/>one repair step"]
+    Repair -->|"repair step"| Steps
+    Repair -->|"cannot repair,<br/>escalate with the cause"| Claude
     Goal -->|"yes"| Done(["Result on the card,<br/>or the app on your screen"])
     Call --> Done
     classDef service fill:#eee,stroke:#666,color:#000
-    class Claude,Qwen service
+    class Claude,Repair service
 ```
 
 Grey boxes run in the Alamos service.
@@ -65,7 +65,7 @@ The executor reads the screen again on each screen event, and it does not poll.
 
 The full Alamos service also runs Jev, a router that chooses Claude Sonnet or Claude Opus for the rounds after a tool call.
 That service is not in this repository.
-The [minimal service](service/README.md) here has no Jev and no Qwen, and Claude writes the repair steps.
+The [minimal service](service/README.md) here has no Jev and no separate executor model, and Claude writes the repair steps.
 [The service workflow](docs/orchestrator-services.md) gives the full path of a turn.
 
 ## What AlamOS adds to Android
