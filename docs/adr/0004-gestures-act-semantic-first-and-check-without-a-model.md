@@ -21,8 +21,8 @@ Version 7 adds the `selected` goal and the level of a range control for this pur
 A tap on a tab selects that tab, so the goal `{"selected":"Timer"}` shows that the tab is open.
 The Android clock dial does not mark the selected hour in the afternoon, so a time picker is set in its text input mode, where the typed text is the evidence.
 
-When a run fails, the task result carries the failure screen.
-The planner can then correct a label that it guessed, in place of a second blind plan.
+The task result carries the last screen of a run that failed, and of a done run that the result check read.
+The planner can then correct a label that it guessed, or name the last button of the request, in place of a second blind plan.
 
 The owner asked for this on 2026-12-04, after a demo in which the agent could not set an alarm on the clock dial.
 
@@ -39,5 +39,5 @@ The owner asked for this on 2026-12-04, after a demo in which the agent could no
 - A drag that needs a long press before the move is not possible, because the session swipe has no hold.
 - Enter is `irreversible`, because it can send a message or a search; a plan that holds it needs Allow All.
 - A drag gets the class of both of its labels, so a drag onto `Delete` or onto a label that orders or pays needs Allow All.
-- The failure screen goes to the cloud planner with cut labels, because the planner copies them into a plan and the phone matches the cut form.
+- The last screen goes to the cloud planner with cut labels, because the planner copies them into a plan and the phone matches the cut form.
   The result check gets whole labels, because it reads them as evidence: a cut name does not prove the subject of a request.

@@ -70,15 +70,16 @@ internal interface TaskPort {
     fun stop(): Boolean
 }
 
+/** The planner can name a control only with a label that a result showed, so a run that was read gives its last screen. */
 internal fun ToolResults.ended(end: TaskEnd): String = when (end) {
     is TaskEnd.Refused -> task(TaskResultStatus.REJECTED, reason = end.reason)
     TaskEnd.Declined -> task(TaskResultStatus.CONSENT_DECLINED)
     is TaskEnd.Ran -> when (val outcome = end.outcome) {
         RunOutcome.Done -> end.preview?.let { previewed(it, end.calls) } ?: when (val check = end.check) {
             null -> task(TaskResultStatus.CONFIRMED, calls = end.calls)
-            is CheckResult.Confirmed -> task(TaskResultStatus.CONFIRMED, evidence = check.summary, calls = end.calls)
-            is CheckResult.NotConfirmed -> task(TaskResultStatus.NOT_CONFIRMED, evidence = check.summary, calls = end.calls)
-            is CheckResult.Unchecked -> task(TaskResultStatus.NOT_CONFIRMED, reason = check.cause, calls = end.calls)
+            is CheckResult.Confirmed -> task(TaskResultStatus.CONFIRMED, evidence = check.summary, screen = end.lastScreen, calls = end.calls)
+            is CheckResult.NotConfirmed -> task(TaskResultStatus.NOT_CONFIRMED, evidence = check.summary, screen = end.lastScreen, calls = end.calls)
+            is CheckResult.Unchecked -> task(TaskResultStatus.NOT_CONFIRMED, reason = check.cause, screen = end.lastScreen, calls = end.calls)
             CheckResult.Locked -> task(TaskResultStatus.NOT_CONFIRMED, reason = ToolText.LOCKED, calls = end.calls)
         }
         RunOutcome.Stopped -> task(TaskResultStatus.STOPPED, calls = end.calls)
@@ -93,12 +94,14 @@ internal fun ToolResults.ended(end: TaskEnd): String = when (end) {
                     is CheckResult.NotConfirmed -> check.summary
                     is CheckResult.Unchecked, CheckResult.Locked, null -> null
                 },
-                screen = end.screen?.let { ScreenBlock.of(it).text },
+                screen = end.lastScreen,
                 escalation = outcome.escalation,
                 calls = end.calls,
             )
     }
 }
+
+private val TaskEnd.Ran.lastScreen: String? get() = screen?.let { ScreenBlock.of(it).text }
 
 internal class DeviceAgentTools(
     private val reads: ReadTools,

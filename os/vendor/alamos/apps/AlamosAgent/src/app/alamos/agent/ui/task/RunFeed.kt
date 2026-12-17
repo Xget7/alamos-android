@@ -511,7 +511,7 @@ internal class RunFeed(
     private fun ran(progress: RunProgress, check: CheckResult? = null): TaskEnd.Ran {
         val outcome = checkNotNull(progress.outcome)
         return TaskEnd.Ran(
-            outcome, check, progress.finalScreen.takeIf { outcome is RunOutcome.Failed },
+            outcome, check, progress.finalScreen.takeIf { outcome is RunOutcome.Failed || check != null },
             preview = progress.preview.takeIf { outcome == RunOutcome.Done },
         )
     }

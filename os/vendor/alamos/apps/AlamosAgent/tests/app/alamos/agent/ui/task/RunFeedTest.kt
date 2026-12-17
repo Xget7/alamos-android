@@ -780,7 +780,7 @@ class RunFeedTest {
         answer(CheckResult.Confirmed("Settings is open."))
         drain()
 
-        assertEquals(listOf<TaskEnd>(TaskEnd.Ran(RunOutcome.Done, CheckResult.Confirmed("Settings is open."))), ends)
+        assertEquals(listOf<TaskEnd>(TaskEnd.Ran(RunOutcome.Done, CheckResult.Confirmed("Settings is open."), finalScreen)), ends)
         assertEquals(TaskStatus.DONE, states.last()?.status)
 
         ended(turns.sent.last(), TurnEnd.Failed("Alamos cannot reach the service."))

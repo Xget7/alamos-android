@@ -23,6 +23,10 @@ The parts of the decision:
    When a function does the work, Claude writes a `call` step and no `reach` step.
 3. An action that cannot be undone stays its own step after the `reach` step, with its own class.
    The checker refuses `irreversible` on a `reach` step.
+   When no screen showed the last button of an order or a payment, the first plan ends at the review, and the task result gives Claude its labels.
+   The second plan opens the app again, reaches the same review and presses the button one time.
+   Before the button, it has one `reach` step for each value that the user set, such as the recipient and the amount, with the goal `{"shown":BUTTON,"as":"btn","in":VALUE}`.
+   The phone skips such a step when the review shows the value, and it never presses the button when a value is missing.
 4. The phone skips a `reach` step whose goal already shows.
    Otherwise it runs no planned action: the step fails with the cause `delegated`, and the executor sends the step repair request of [ADR 0005](0005-qwen-repairs-a-failed-step-and-escalates-to-claude.md) at once.
 5. Qwen answers one step at a time.
@@ -45,6 +49,7 @@ The phone check stays the only gate: a `reach` step gives Qwen no verb and no cl
 A goal that the phone checks on the screen keeps the next steps safe: a step that cannot be undone never starts after a result that a model only claims.
 
 The owner chose this design on 2026-12-05.
+The second plan of part 3 came on 2026-12-16, when the owner asked for a transfer that runs to its end with no question.
 
 ## Considered options
 
@@ -66,6 +71,8 @@ The owner chose this design on 2026-12-05.
 
 ## Consequences
 
+- A payment fills its form two times, because a hidden app closes when its task ends.
+  Nothing is sent the first time.
 - A run of a `reach` step costs one Qwen call for each step that Qwen writes, and at most ten.
 - A plan with `wait_code` cannot have a `reach` step, because such a run gets no repair.
 - In a plan with `each_match`, a `reach` step stands only after `each_match`, and it runs one time for each pair ([ADR 0012](0012-the-phone-finds-controls-inside-a-match-loop.md)).

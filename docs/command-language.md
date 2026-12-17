@@ -283,8 +283,8 @@ Version 7 accepts all version 6 steps and adds the steps that a person does with
 
 - The command table has no recipe for one kind of control, such as a time picker.
   A result on a screen that the planner did not see is a `reach` step, and Qwen relates the parts of that screen.
-- When a run fails, the task result has the field `screen`: the screen block of the screen where the run stopped.
-  The planner reads its labels to write a corrected plan.
+- When a run fails, or when the result check read its last screen, the task result has the field `screen`: the screen block of the last screen of the run.
+  The planner reads its labels to write a corrected plan or the final step of the request.
 - Pinch and other gestures with two fingers are not in version 7, because the session injects one finger only.
 
 ### Version 8: step repair

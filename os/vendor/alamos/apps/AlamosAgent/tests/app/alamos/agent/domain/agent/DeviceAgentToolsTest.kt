@@ -423,6 +423,25 @@ class DeviceAgentToolsTest {
     }
 
     @Test
+    fun `a done run gives the planner the exact labels of its final screen, except while the phone is locked`() {
+        val review = Screen(
+            PackageName("app.alamos.fixture.wallet"),
+            listOf(Element(1, Role.TXT, emptySet(), text = "To Ana Ruiz"), Element(2, Role.BTN, setOf(Flag.TAP), text = "Send now")),
+        )
+        val block = "<screen untrusted=\"true\" app=\"app.alamos.fixture.wallet\">\n1 txt \"To Ana Ruiz\"\n2 btn \"Send now\" [tap]\n</screen>"
+        val cases = listOf(
+            CheckResult.Confirmed("The review is open.") to mapOf("status" to "confirmed", "evidence" to "The review is open.", "screen" to block),
+            CheckResult.NotConfirmed("No receipt.") to mapOf("status" to "not_confirmed", "evidence" to "No receipt.", "screen" to block),
+            CheckResult.Unchecked("No check.") to mapOf("status" to "not_confirmed", "reason" to "No check.", "screen" to block),
+            CheckResult.Locked to mapOf("status" to "not_confirmed", "reason" to ToolText.LOCKED),
+        )
+
+        for ((check, expected) in cases) {
+            assertEquals(expected, JsonText.read(ToolResults.ended(TaskEnd.Ran(RunOutcome.Done, check, review))), check.toString())
+        }
+    }
+
+    @Test
     fun `a run that the repair model escalated gives the planner the cause and each tried repair with its result`() {
         val tried = Step.Tap(At.Named(Label("7")), WrittenGoal.Selected(Label("7")), StepClass.READ)
         val escalation = Escalation(EscalationKind.ESCALATED, Cause.NO_WAY, listOf(

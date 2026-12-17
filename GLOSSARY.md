@@ -198,10 +198,10 @@ An element that shows a level between a minimum and a maximum, such as a slider 
 A `set` step moves it to a whole number level, and its goal is that level.
 _Avoid_: seek bar, progress
 
-**Failure screen**:
-The screen block of the screen where a failed run stopped.
+**Last screen**:
+The screen block of the screen where a run stopped or ended.
 The task result gives it to the planner, so the next plan can use the labels that the screen really shows.
-_Avoid_: error dump, last screenshot
+_Avoid_: failure screen, error dump, last screenshot
 
 **Call step**:
 A step that runs one function that an app publishes as an Android AppFunction, with string arguments and no hidden screen.

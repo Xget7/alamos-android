@@ -164,6 +164,9 @@ The phone sends each result as a `tool` message with the same `tool_call_id`:
 The `start_task` status is `confirmed`, `not_confirmed`, `failed`, `stopped`, `consent_declined`, `rejected` or `running`.
 `evidence` is the summary of the result check.
 A `failed` result can also have it: the step that `step` names failed, and the check did not find the result on the screen.
+`screen` is the screen block of the last screen that the run read.
+A `failed` result has it, and also a `confirmed` or `not_confirmed` result of a run that the result check read, except while the phone is locked.
+The planner can thus name a control that only this screen shows, such as the last button of an order or a transfer.
 The phone cuts `reason`, `evidence` and `screen` to 3000 characters.
 After a `peek` plan, `screen` gives each kept screen under a line `Screen <n> of <count>: <what>`, and it can have up to 6000 characters, the limit of the cloud service.
 
