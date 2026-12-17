@@ -17,6 +17,7 @@ import app.alamos.agent.domain.executor.JournalStep
 import app.alamos.agent.domain.executor.OpenListener
 import app.alamos.agent.domain.executor.PlanOpener
 import app.alamos.agent.domain.executor.PlanRunner
+import app.alamos.agent.domain.executor.SessionNames
 import app.alamos.agent.domain.executor.StepTrace
 import app.alamos.agent.domain.executor.TraceText
 import app.alamos.agent.domain.executor.WhatsAppCall
@@ -36,6 +37,7 @@ internal class SessionOpener(
     private val traceLine: ((String) -> Unit)?,
     private val runnerFor: (HiddenScreens, VisualRole?, (String) -> Boolean) -> PlanRunner,
 ) : PlanOpener {
+    private val sessionNames = SessionNames()
     private var parked: Opening? = null
 
     override fun discardBrowse(): Boolean {
@@ -134,7 +136,7 @@ internal class SessionOpener(
             val refusal = if (extension == null) ComputerControlSession.ERROR_UNKNOWN else try {
                 extension.requestSession(
                     ComputerControlSession.Params.Builder(context)
-                        .setName(if (callAudio) WhatsAppCall.AUDIO_SESSION else OpenerText.SESSION_NAME + name.name)
+                        .setName(if (callAudio) WhatsAppCall.AUDIO_SESSION else sessionNames.next(name))
                         .setTargetPackageNames(lane.targets.map { it.name })
                         .build(),
                     main, lane,
@@ -273,7 +275,6 @@ internal class SessionOpener(
 }
 
 private object OpenerText {
-    const val SESSION_NAME = "Alamos "
     const val TAG = "AlamosScreen"
     const val CLOSED_BY_SYSTEM = "session closed by the system screen="
     const val REFUSED = "session request refused screen="
