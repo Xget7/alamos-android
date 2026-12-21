@@ -1,0 +1,3 @@
+# GitHub counts each path with "vendor" as third-party code, and os/vendor/alamos is the source of AlamOS.
+os/vendor/alamos/** -linguist-vendored
+**/third_party/** linguist-vendored
