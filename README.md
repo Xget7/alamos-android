@@ -84,8 +84,8 @@ Six decisions shape the agent: functions before screens, the last `show` step, o
 ## Get started
 
 ```sh
-git clone https://github.com/Xget7/alamos-public.git
-cd alamos-public
+git clone https://github.com/Xget7/alamos-android.git
+cd alamos-android
 ```
 
 **Test the backend, with no phone.**

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-repo=${1:-Xget7/alamos-public}
+repo=${1:-Xget7/alamos-android}
 ruleset_name="main is protected"
 failed=0
 

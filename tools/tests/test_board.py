@@ -20,7 +20,7 @@ Milestone: m1
 Owner: agent
 Updated: 2026-12-09T00:00:00+00:00
 Branch: sample
-PR: https://github.com/Xget7/alamos-public/pull/7
+PR: https://github.com/Xget7/alamos-android/pull/7
 Evidence: none
 Resolution: none
 Next action: review the change
